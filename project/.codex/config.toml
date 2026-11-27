@@ -1,0 +1,10 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+# Reviewed portable profile; model, authentication and MCP settings are not exported.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+# V1 compatibility only; V2 does not enforce recursion depth through this key.
+max_depth = 1

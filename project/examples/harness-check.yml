@@ -1,0 +1,16 @@
+# Optional example only. Review and copy to .github/workflows/ if desired.
+name: Harness structure checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 tools/ai_harness/validate.py --self-test
+      - run: python3 tools/ai_harness/export.py --self-test
+      - run: python3 tools/ai_harness/metrics.py --self-test
