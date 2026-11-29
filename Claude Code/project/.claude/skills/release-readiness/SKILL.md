@@ -4,10 +4,12 @@ description: 確定した変更が出荷可能か、要求・レビュー・検�
 ---
 # リリース準備評価
 
+既に把握した共通規則・観測結果は再読しない。担当範囲の必要な判断だけ行い、他Skillやagentの連鎖起動はしない。必須検査・独立性は維持する。
+
 ## 1. 目的と適用
 - 変更の出荷判断に必要な証拠と未解決リスクを、独立した評価としてまとめる。
 - 出荷前評価、重要な変更の最終確認、Level 3の必須レビューで使う。
-- 権限とLevelは[CLAUDE](../../../CLAUDE.md)、合格基準は[definition-of-done](../../../docs/engineering/definition-of-done.md)を参照する。
+- 権限とLevelは[CLAUDE](../../../CLAUDE.md)、合格基準は[definition-of-done](../../../docs/engineering/definition-of-done.md)を必要な箇所だけ参照する。
 - このSkillは評価のみを行い、実際のリリースを開始しない。
 
 ## 2. 入力と開始条件

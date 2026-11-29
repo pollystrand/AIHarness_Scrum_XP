@@ -1,3 +1,27 @@
+# 検証報告 — 2026.11.29-rc2 軽量化
+
+対象: codex global。配布元RC1から変更。モデル・推論・権限・native設定と8 agent/12 Skillsは維持した。
+
+| 検査 | 結果 |
+| --- | --- |
+| Markdown参照・YAML/TOML/JSON | PASS。31 Markdown、146 ローカル参照、8 agent・12 Skills |
+| native設定 | PASS。RC1と同一 |
+| 計測self-test・quick CLI | PASS。既存v1 schema、null/0、未実施status、同じIDの上書き拒否、2 repoの記録分離、重複JSON key拒否、集計 |
+| project版validate/export | NOT APPLICABLE。globalは導入用。付属なし |
+| 独立レビュー、TDD、承認、振り返りの実行 | NOT RUN。native CLI未導入 |
+| RC1とRC2の実消費・時間・品質比較 | NOT RUN。AT-14〜17で実機検査する |
+| Hooks、ホーム設定変更、Git push、本番操作 | NOT RUN。自動導入・設定変更なし |
+
+## ファイル容量の比較（UTF-8バイト数）
+
+- 入口: 2764 → 5259 bytes。 RC1は共有入口も別に参照（7708 bytes）。RC2は通常入口だけで判断し、共有詳細は必要時に読む。両方を全読込した場合との比較は実際の読込量やトークン数ではない。
+- 統括Skill: 4916 → 2901 bytes。
+- 詳細振り返りSkill: 6166 → 3132 bytes。問題なしの終了時は読込自体を省く。
+
+この数値はファイル容量であって、実行時のトークン削減率ではない。独立検査や必須品質基準は予算不足でも省かない。
+
+## 旧版の検証記録（参考。RC2の証拠ではない）
+
 # 検証報告 — 2026.11.27-rc1
 
 対象：添付された配布用project.zipへの改善。実行環境はPython 3.13.5。本版はリリース候補。Codex実機による独立レビュー、動作検証、比較評価は未実施。利用条件は権利者の判断待ち。

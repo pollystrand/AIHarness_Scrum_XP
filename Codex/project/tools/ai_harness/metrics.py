@@ -95,6 +95,34 @@ def template(task_id):
             'improvement_ids':[],'improvement_phases':{},'unknown_reasons':{k:'not_observed' for k in sorted(OBSERVATIONS)}}
 
 
+def json_object(value):
+    def unique(pairs):
+        result={}
+        for key,val in pairs:
+            require(key not in result, 'duplicate JSON key')
+            result[key]=val
+        return result
+    obj=json.loads(value, object_pairs_hook=unique)
+    require(type(obj) is dict, 'expected JSON object')
+    return obj
+
+
+def quick_data(task_id, kind, level, cohort, completion, retrospective,
+               observations, unknown_reasons, lesson_ids, improvement_ids):
+    # Expand a small observed subset to the existing v1 format. Omitted values remain null.
+    require(type(observations) is dict and set(observations)<=OBSERVATIONS, 'unknown observation key')
+    require(type(unknown_reasons) is dict and set(unknown_reasons)<=OBSERVATIONS, 'unknown reason key')
+    data=template(task_id)
+    data.update(observations)
+    data.update(kind=kind,level=level,cohort=cohort,completion=completion)
+    data['unknown_reasons']={k:unknown_reasons.get(k,'not_observed') for k in OBSERVATIONS if data[k] is None}
+    require(set(unknown_reasons)<=set(data['unknown_reasons']), 'reason given for observed value')
+    data['retrospective']={'status':retrospective,'lesson_ids':lesson_ids,'improvement_ids':improvement_ids}
+    data['improvement_ids']=improvement_ids
+    data['improvement_phases']={i:'candidate' for i in improvement_ids}
+    return validate(data)
+
+
 def load(path):
     require(path.is_file() and not path.is_symlink(), 'record must be a regular nonsymlink file')
     require(path.stat().st_size <= 65536, 'record exceeds size limit')
@@ -202,7 +230,25 @@ def self_test():
         try: read_records(directory)
         except ValueError: pass
         else: raise AssertionError('invalid JSON accepted')
-    print('PASS metrics: null vs zero, timestamps, validation, explicit replacement, aggregation, retrospective status')
+    q=quick_data('QUICK-1','docs',0,'normal','complete','none',{'agent_roles':[],'human_corrections':0},{'tokens':'not_available'},[],[])
+    assert q['tokens'] is None and q['unknown_reasons']['tokens']=='not_available'
+    assert q['human_corrections']==0 and q['agent_roles']==[] and q['retrospective']['status']=='none'
+    q2=quick_data('QUICK-2','bug',1,'normal','complete','completed',{'agent_roles':['reviewer']},{},['LL-1'],['IMP-1'])
+    assert q2['improvement_phases']=={'IMP-1':'candidate'}
+    with tempfile.TemporaryDirectory() as tmp:
+        path=record(Path(tmp)/'metrics',q)
+        assert load(path)==q
+        try: record(Path(tmp)/'metrics',q)
+        except FileExistsError: pass
+        else: raise AssertionError('quick allowed overwrite')
+    for observations,reasons,lessons in [({'tokens':True},{},[]),({'bogus':0},{},[]),({'tokens':1},{'tokens':'not_observed'},[]),({}, {}, ['LL-1'])]:
+        try: quick_data('QUICK-3','docs',0,'normal','complete','none',observations,reasons,lessons,[])
+        except (ValueError,TypeError): pass
+        else: raise AssertionError('invalid quick record accepted')
+    try: json_object('{"tokens":0,"tokens":1}')
+    except ValueError: pass
+    else: raise AssertionError('duplicate quick key accepted')
+    print('PASS metrics: null vs zero, timestamps, validation, explicit replacement, aggregation, retrospective status, compact quick record')
 
 
 def main():
@@ -211,6 +257,16 @@ def main():
     sub=parser.add_subparsers(dest='command')
     p=sub.add_parser('template'); p.add_argument('task_id')
     p=sub.add_parser('record'); p.add_argument('--dir',type=Path,required=True); p.add_argument('--input',type=Path,required=True); p.add_argument('--replace',action='store_true')
+    p=sub.add_parser('quick',help='Record one task and check its retrospective state without a temporary template')
+    p.add_argument('task_id'); p.add_argument('--dir',type=Path,required=True)
+    p.add_argument('--kind',choices=['feature','bug','refactor','docs','other'],required=True)
+    p.add_argument('--level',type=int,choices=range(4),required=True)
+    p.add_argument('--cohort',choices=['normal','baseline','harness'],default='normal')
+    p.add_argument('--completion',choices=['complete','incomplete','blocked','interrupted'],required=True)
+    p.add_argument('--retrospective',choices=['none','completed','not_run'],required=True)
+    p.add_argument('--observations',default='{}',help='JSON of observed v1 fields only')
+    p.add_argument('--unknown-reasons',default='{}',help='JSON reason overrides for unobserved fields')
+    p.add_argument('--lesson-id',action='append',default=[]); p.add_argument('--improvement-id',action='append',default=[])
     p=sub.add_parser('summary'); p.add_argument('--dir',type=Path,required=True)
     p=sub.add_parser('check'); p.add_argument('--dir',type=Path,required=True); p.add_argument('task_id')
     args=parser.parse_args()
@@ -221,6 +277,12 @@ def main():
             require(identifier(args.task_id),'invalid task id'); output=template(args.task_id)
         elif args.command=='record':
             path=record(args.dir,load(args.input),args.replace); output={'recorded':path.name}
+        elif args.command=='quick':
+            data=quick_data(args.task_id,args.kind,args.level,args.cohort,args.completion,args.retrospective,
+                            json_object(args.observations),json_object(args.unknown_reasons),args.lesson_id,args.improvement_id)
+            path=record(args.dir,data)
+            print(json.dumps({'recorded':path.name,'retrospective_record':args.retrospective,'limits':'Record presence/status only, not independent proof.'}))
+            return 1 if args.retrospective=='not_run' else 0
         elif args.command=='summary': output=summarize(read_records(args.dir))
         elif args.command=='check':
             require(identifier(args.task_id),'invalid task id'); data=load(clean_dir(args.dir)/(args.task_id+'.json'))

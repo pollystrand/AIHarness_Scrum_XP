@@ -4,12 +4,14 @@ description: PR、確定した実装差分、指定ファイルを独立して�
 ---
 # コードレビュー
 
+既に把握した共通規則・観測結果は再読しない。担当範囲の必要な判断だけ行い、他Skillやagentの連鎖起動はしない。必須検査・独立性は維持する。
+
 グローバル利用時は[記録先・承認境界](../_shared/docs/engineering/global-scope.md)に従う。共有資料へのリンクは参照用であり、個別計画・知見・改善・計測の書込先は作業repoとする。ホーム側の共通ルールは通常タスクでは変更しない。
 
 ## 1. 目的と適用
 - 具体的な不具合と要求未達を、再現条件・根拠・影響付きで見つける。
 - PRレビュー、実装後の独立確認、指定範囲のコード評価で使う。
-- 優先度・権限は[CLAUDE](../_shared/CLAUDE.md)、原則は[development-principles](../_shared/docs/engineering/development-principles.md)を参照する。
+- 優先度・権限は[CLAUDE](../_shared/CLAUDE.md)、原則は[development-principles](../_shared/docs/engineering/development-principles.md)を必要な箇所だけ参照する。
 - 独立性と差分固定の運用は[agent-workflow](../_shared/docs/engineering/agent-workflow.md)に従う。
 
 ## 2. 入力と開始条件

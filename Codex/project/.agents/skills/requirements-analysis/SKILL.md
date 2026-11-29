@@ -4,10 +4,12 @@ description: 曖昧な開発依頼、業務ルールの変更、受入条件が�
 ---
 # 要求分析
 
+既に把握した共通規則・観測結果は再読しない。担当範囲の必要な判断だけ行い、他Skillやagentの連鎖起動はしない。必須検査・独立性は維持する。
+
 ## 1. 目的と適用
 - 利用者が達成したい結果を、実装に依存しすぎない受入条件へ変換する。
 - 役割、状態遷移、例外、対象外が不明な新機能や変更依頼で使う。
-- 共通の権限は[AGENTS](../../../AGENTS.md)、判断原則は[development-principles](../../../docs/engineering/development-principles.md)を参照する。
+- 共通の権限は[AGENTS](../../../AGENTS.md)、判断原則は[development-principles](../../../docs/engineering/development-principles.md)を必要な箇所だけ参照する。
 - 導入先の現状把握には[architecture](../../../docs/engineering/architecture.md)を読み、他案件へ技術を強制しない。
 
 ## 2. 入力と前提

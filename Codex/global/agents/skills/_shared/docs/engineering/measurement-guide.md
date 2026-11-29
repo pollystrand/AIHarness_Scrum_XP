@@ -2,7 +2,17 @@
 
 観測できる事実だけを記録し、比較可能な条件で検査する。タスクごとにConductorが1件を所有する。ユーザーの修正指示・作業時間・同種の再発・検査結果を可視化するが、計測自体を開発目的にしない。
 
-## 記録と集計
+## 簡易記録（Lite/Standardの既定）
+
+計測のために再度コードを調査したり、全JSONを生成・再読したりしない。タスク開始時に観測可能ならID・時刻を控え、終了時に既存の観測結果だけを1回記録する。未観測はnull。`quick` が従来schema v1の全項目と未観測理由を補い、記録と振り返り状態の確認を一括で行う。既存の記録は上書きしない。
+
+```sh
+python3 /path/to/metrics.py quick TASK-001 --dir docs/engineering/metrics --kind docs --level 0 --completion complete --retrospective none --observations '{"agent_roles":[],"human_corrections":0}'
+```
+
+例の値は実際に観測した場合のみ使う。kind/Level/completion/retrospectiveは必ず実際の状態を指定する。`--observations` は下表の観測項目のみをJSONで渡す。省略はnull/not_observed（`--unknown-reasons '{"tokens":"not_available"}'` で既知の未計測理由を指定可能）。新規候補は `--retrospective completed --lesson-id LL-001 --improvement-id IMP-001` のように実際に記録したIDだけ渡す。詳細な既存改善の前後比較・再開/更新には従来のtemplate/record/checkを使う。`not_run` は記録した上で終了コード1。取得不能をゼロ扱いせず、品質ゲートの未達をcompleteにしない。集計は明示依頼時のみ。
+
+## 詳細記録と集計（必要時）
 
 1. 編集を許可された開発タスクの開始時に匿名の一意なtask ID、kind、Level、cohort、開始日時を確定する。開始日時が不明ならnull。終了時に終了日時と観測値を記録する。単なる質問・調査のみ・read-onlyは会話内にとどめ、ファイルを作らない。
 2. `tools/ai_harness/metrics.py template TASK-001` でJSONの雛形を得る。各値を実際の観測で埋め、nullの項目は `unknown_reasons` に残す。測定できた項目の理由キーは削除する。任意のテキスト、会話、ログ、実名、製品名、資格情報は保存しない。
@@ -49,4 +59,4 @@ python3 tools/ai_harness/metrics.py summary --dir docs/engineering/metrics
 
 ## 実行漏れの扱い
 
-Conductorの終了手順から `check` を呼び出し、不足を最終報告へ返す。CodexのStop等のHooksは利用環境と信頼設定に依存する。この版はnative実機が未検証のため有効化しない。公式の[Hooks](https://learn.chatgpt.com/docs/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。
+簡易 `quick` は記録と状態確認を同時実行するので `check` を重ねない。詳細recordを使ったときは `check` を一度呼び、不足を最終報告へ返す。CodexのStop等のHooksは利用環境と信頼設定に依存する。この版はnative実機が未検証のため有効化しない。公式の[Hooks](https://learn.chatgpt.com/docs/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。

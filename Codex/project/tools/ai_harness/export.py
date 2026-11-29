@@ -229,6 +229,8 @@ def build_bundle(root: Path, layout: str) -> dict[str, bytes]:
         new = mapping[old]
         if old.endswith(".md"):
             text = generic_markdown(content.decode("utf-8"), old)
+            if layout == "global" and old == "docs/engineering/measurement-guide.md":
+                text = text.replace("python3 tools/ai_harness/metrics.py quick", "python3 /path/to/metrics.py quick")
             files[new] = relocate_links(text, old, new, mapping).encode("utf-8")
         elif old.startswith(".codex/agents/"):
             role = checked_role(content, Path(old).stem)
@@ -245,6 +247,12 @@ def build_bundle(root: Path, layout: str) -> dict[str, bytes]:
             files[new] = content
     if layout == "global":
         files["codex/AGENTS.md"] = read_source(root, "tools/ai_harness/templates/AGENTS.global.md")
+        files["agents/skills/_shared/AGENTS.md"] = files["codex/AGENTS.md"]
+        for role_name in ROLES:
+            role_path = f"codex/agents/{role_name}.toml"
+            role = checked_role(files[role_path], role_name)
+            role["developer_instructions"] += "共有資料は読取専用。個別記録は親が作業repoへ残す。\n"
+            files[role_path] = role_toml(role)
     check_links(files)
     return files
 

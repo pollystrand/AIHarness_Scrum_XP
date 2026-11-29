@@ -35,7 +35,7 @@ python3 tools/ai_harness/export.py --self-test
 | `agents/skills/<name>/` | `~/.agents/skills/<name>/` | 同名Skillとの衝突確認。参照先の_sharedと一緒に扱う |
 | `agents/skills/_shared/` | `~/.agents/skills/_shared/` | 共通AGENTS/PLANS/汎用docs。SKILL.mdを持たせない |
 
-Skillの旧 `../../../AGENTS.md` 等の参照は `_shared` への相対参照へ変換される。bundle上と上記配置後の両方で同じ関係を保つ。共有architectureは作業repoを調査する手順であり、知見・個別計画・ADRは作業repoへ記録する。グローバル入口とroleの共有参照は `$HOME/.agents/skills/` またはその `_shared/` を実行時に参照する。roleは作業repoのAGENTSと委譲契約も確認する。
+Skillの旧 `../../../AGENTS.md` 等の参照は `_shared` への相対参照へ変換される。bundle上と上記配置後の両方で同じ関係を保つ。共有architectureは作業repoを調査する手順であり、知見・個別計画・ADRは作業repoへ記録する。グローバル入口とroleの共有参照は `$HOME/.agents/skills/` またはその `_shared/` を実行時に参照する。roleは適用される作業repoの指示と委譲契約を確認し、共有の詳細は不足する判断に限り読む。
 標準以外の `CODEX_HOME` やSkill配置先では、実際の探索先と入口の案内を確認・調整する。bundleの `codex/` や `agents/` という名前のままホームへ置くだけでは、標準の探索先にはならない。
 
 ## 既存設定を保つ導入手順
@@ -64,7 +64,7 @@ codex exec --strict-config --sandbox read-only --ephemeral -C /path/to/project '
 
 ## 完了時の改善ループ
 
-全ユーザータスクは最終報告前にretrospectiveを実行する。問題なしは1行、問題・手戻りがあれば作業repoの[改善バックログ](improvement-backlog.md)へ記録する。検証・独立レビュー・必要な承認を経て、承認対象と一致するAGENTS/Skills/テスト戦略の改善だけを適用し、再検証と後続タスクでの効果を分けて確認する。
+親は開発タスク終了時に簡易振り返りを1回行い、重大問題・再発・高コスト・新規知見の場合だけ詳細retrospectiveを参照する。通常タスクは候補記録まで、改訂は明示の別改善タスクとする。
 安全・品質基準・権限・必須検査・承認規則は人間の明示承認を必要とする。グローバル配置後も、共有ファイルやホームの設定を自動更新する許可にはならない。調査/レビューだけなら会話内で振り返り、書込みを保留する。
 この動作はエージェントの終了手順として指示するもので、OSの常駐処理やCodexの強制フックを追加するものではない。計測と記録の欠落検査は[measurement-guide.md](measurement-guide.md)を参照する。新セッションで手順が適用されたかを確認し、未実行を成功と扱わない。
 配布前は追加内容の差分を確認する。exporterは許可リストと既知の履歴を処理するが、すべての文章から秘密情報や固有情報を自動判定できるものではない。製品用の構成・改善記録は共通配布物と分け、対象Skillの資源追加も明示レビューを必要とする。

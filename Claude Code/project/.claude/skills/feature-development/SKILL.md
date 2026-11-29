@@ -4,11 +4,13 @@ description: 合意した受入条件に沿って、新機能や既存機能の�
 ---
 # 機能開発
 
+既に把握した共通規則・観測結果は再読しない。担当範囲の必要な判断だけ行い、他Skillやagentの連鎖起動はしない。必須検査・独立性は維持する。
+
 ## 1. 目的と適用
 - 受入条件を満たす最小限の変更を、既存の構造と整合させて実装する。
 - 新機能、業務ルール変更、既存機能の拡張が対象となる。
-- [CLAUDE](../../../CLAUDE.md)と[development-principles](../../../docs/engineering/development-principles.md)を共通の判断基準とする。
-- 案件固有の構造は[architecture](../../../docs/engineering/architecture.md)、計画がある場合は[PLANS](../../../PLANS.md)を参照する。
+- [CLAUDE](../../../CLAUDE.md)と[development-principles](../../../docs/engineering/development-principles.md)を共通の判断基準とする（未読で必要な節だけ参照）。
+- 案件固有の構造は[architecture](../../../docs/engineering/architecture.md)、計画がある場合は[PLANS](../../../PLANS.md)を必要な箇所だけ参照する。
 
 ## 2. 入力と開始条件
 - 依頼、受入条件、確定した設計/計画、対象ファイル、許可済み操作を確認する。
@@ -27,7 +29,7 @@ description: 合意した受入条件に沿って、新機能や既存機能の�
 7. 完了条件と残存リスクをConductorへ返す。
 
 ## 4. 専門agentと判断
-- developerが担当範囲を実装し、reviewerが独立して確定差分を確認する。
+- StandardはConductorが実装を兼任し、reviewerが独立して確定差分を確認する。developerは別の実装担当が必要なときのみ。
 - qaは受入条件と回帰の検証、UIの重要な変更はux-reviewerに確認を依頼する。
 - 認証・個人情報などの影響はsecurity、出荷判断はrelease-reviewerへ渡す。
 - 委譲と同一差分の取り扱いは[agent-workflow](../../../docs/engineering/agent-workflow.md)に従う。
@@ -49,4 +51,4 @@ description: 合意した受入条件に沿って、新機能や既存機能の�
 - 是正再レビューが3回で解決しない場合、品質基準を下げずConductorへ報告する。
 - 環境や権限で進められない場合、変更済み範囲と未検証範囲を明示する。
 - 原因調査が主体になれば[bug-fix](../bug-fix/SKILL.md)、横断調整は[development-orchestration](../development-orchestration/SKILL.md)へつなぐ。
-- 完了後に再利用できる知見があれば[retrospective](../retrospective/SKILL.md)へ渡す。
+- 親は終了時に再利用できる重要な知見があれば[retrospective](../retrospective/SKILL.md)へ渡す。
