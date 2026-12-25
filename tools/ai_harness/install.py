@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Install generated bundles as symlinks, create a product's initial records, check for double-loaded rules.
+
+Default is DRY-RUN: nothing is changed unless --apply is given. Existing files are never overwritten: a conflict
+prints the proposed backup path and a diff, then aborts the whole run. Uninstall removes only what this tool created.
+Python 3.11+, stdlib only.
+"""
+from __future__ import annotations
+import argparse, difflib, hashlib, json, os, re, shlex, shutil, sys, tempfile
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import export as ex  # noqa: E402
+import validate as va  # noqa: E402
+
+REPO = ex.REPO
+STATE = REPO / ".install-state.json"  # gitignored; records only what this tool created
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+CODEX_NOTE = {
+    "A": "A: direnv で ~/Products 配下だけ CODEX_HOME を切り替える。CODEX_HOME 配下は別の auth.json・sessions・config.toml になる（既存の ~/.codex は変更しない）。"
+         "このツールは auth.json を作成・リンクしない（秘密情報）。新しい CODEX_HOME で `codex login` するか、利用者が自分で扱いを決める。"
+         "`direnv allow` は利用者が実行する。Skills は Codex の探索仕様上 ~/.agents/skills（ユーザー全体）に置くため、Skills だけは全体適用になる。",
+    "B": "B: ~/Products に独自の目印 `.harness-root` を置き、利用者が ~/.codex/config.toml に project_root_markers = [\".harness-root\"] を手動で追記する。"
+         "副作用（公式資料からの推測・実機未確認）: `.git` がルート判定から外れるため、~/Products 外のリポジトリではルート検出（AGENTS.md の探索範囲、repo Skills の探索上限）が変わる可能性がある。config.toml はこのツールが編集しない。",
+    "C": "C（既定）: ~/.codex/AGENTS.md と ~/.agents/skills へ全体適用する。副作用: ~/Products 以外のすべてのリポジトリ・セッションにも同じ規範が適用される。",
+}
+
+
+class InstallError(ValueError):
+    pass
+
+
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+# ---------- plan ----------
+def build_plan(tool: str, dist: Path, products: Path, home: Path, codex_mode: str) -> list[dict]:
+    ops: list[dict] = []
+    if codex_mode == "B" and tool == "both":
+        raise InstallError("codex-mode B shares ~/Products/AGENTS.md with Claude Code, but the invocation syntax differs (/skill vs $skill); use --tool codex")
+
+    def link(dst: Path, src: Path):
+        ops.append({"kind": "link", "dst": dst, "src": src, "root": products if products in dst.parents else home})
+
+    def bundle(name: str) -> Path:
+        b = dist / name
+        if not (b / ex.MARKER).is_file():
+            raise InstallError(f"{b} is missing; run: python3 tools/ai_harness/export.py --out {dist}")
+        return b
+    if tool in ("claude", "both"):
+        b = bundle("claude-global")
+        link(products / "AGENTS.md", b / "AGENTS.md")
+        link(products / "CLAUDE.md", b / "CLAUDE.md")
+        for s in sorted((b / "skills").iterdir()):
+            link(home / ".claude/skills" / s.name, s)
+        for a in sorted((b / "agents").iterdir()):
+            link(home / ".claude/agents" / a.name, a)
+        link(home / ".claude/tools/ai_harness", b / "tools/ai_harness")
+    if tool in ("codex", "both"):
+        b = bundle("codex-global")
+        for s in sorted((b / "skills").iterdir()):
+            link(home / ".agents/skills" / s.name, s)  # repo-level discovery stops at the git root, so Skills are user-level
+        agents_home = products / ".codex-home" if codex_mode == "A" else home / ".codex"
+        for a in sorted((b / "agents").iterdir()):
+            link(agents_home / "agents" / a.name, a)
+        # mode A must not touch the real ~/.codex at all
+        link((products / ".codex-home" if codex_mode == "A" else home / ".codex") / "tools/ai_harness", b / "tools/ai_harness")
+        if codex_mode == "C":
+            link(home / ".codex/AGENTS.md", b / "AGENTS.md")
+        elif codex_mode == "B":
+            link(products / "AGENTS.md", b / "AGENTS.md")
+            ops.append({"kind": "file", "dst": products / ".harness-root", "content": b"", "root": products})
+        else:
+            link(products / ".codex-home/AGENTS.md", b / "AGENTS.md")
+            if not re.fullmatch(r"[A-Za-z0-9._/ -]+", str(products)):
+                raise InstallError("products dir contains characters unsafe for an .envrc line; choose a plainer path")
+            ops.append({"kind": "file", "dst": products / ".envrc", "root": products,
+                        "content": f"export CODEX_HOME={shlex.quote(str(products / '.codex-home'))}\n".encode()})
+    for op in ops:
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", op["dst"].name) or op["dst"].name in (".", ".."):
+            raise InstallError("unsafe destination name")
+    seen = set()
+    for op in ops:
+        if op["dst"] in seen:
+            raise InstallError(f"duplicate destination {op['dst']} (choose a single tool for this mode)")
+        seen.add(op["dst"])
+    return ops
+
+
+def classify(op: dict) -> tuple[str, str]:
+    dst: Path = op["dst"]
+    root = op.get("root")
+    if root is not None:
+        for parent in dst.parents:
+            if parent == root or root not in parent.parents:
+                break
+            if parent.is_symlink():
+                return "CONFLICT", f"parent {parent} is a symlink (links would be written elsewhere)"
+            if parent.exists() and not parent.is_dir():
+                return "CONFLICT", f"parent {parent} is not a directory"
+    if op["kind"] == "link":
+        if dst.is_symlink():
+            return ("OK", "already linked") if os.readlink(dst) == str(op["src"]) else ("CONFLICT", f"is a symlink to {os.readlink(dst)}")
+        if dst.exists():
+            return "CONFLICT", "exists as a regular " + ("directory" if dst.is_dir() else "file")
+        return "NEW", ""
+    if dst.is_symlink():
+        return "CONFLICT", "is a symlink"
+    if dst.exists():
+        return ("OK", "already present") if dst.is_file() and dst.read_bytes() == op["content"] else ("CONFLICT", "exists with different content")
+    return "NEW", ""
+
+
+def backup_path(dst: Path) -> Path:
+    return dst.with_name(f"{dst.name}.harness-backup-{date.today():%Y%m%d}")
+
+
+def conflict_diff(op: dict) -> list[str]:
+    dst: Path = op["dst"]
+    try:
+        if op["kind"] == "link" and op["src"].is_file() and dst.is_file() and not dst.is_symlink():
+            a, b = dst.read_text().splitlines(), op["src"].read_text().splitlines()
+        elif op["kind"] == "file" and dst.is_file():
+            a, b = dst.read_text().splitlines(), op["content"].decode().splitlines()
+        else:
+            return []
+    except (UnicodeDecodeError, OSError):
+        return ["(binary or unreadable; diff omitted)"]
+    return list(difflib.unified_diff(a, b, "existing", "harness", lineterm="", n=1))[:24]
+
+
+def report(ops: list[dict], out) -> int:
+    conflicts = 0
+    for op in ops:
+        st, why = classify(op)
+        op["status"] = st
+        what = f"-> {op['src']}" if op["kind"] == "link" else f"(file, {len(op['content'])} bytes)"
+        print(f"  [{st:8}] {op['kind']:4} {op['dst']} {what}" + (f"  ({why})" if why else ""), file=out)
+        if st == "CONFLICT":
+            conflicts += 1
+            print(f"             backup would be: {backup_path(op['dst'])}  (move it yourself, then re-run)", file=out)
+            for line in conflict_diff(op):
+                print("             " + line, file=out)
+    return conflicts
+
+
+# ---------- state ----------
+def load_state(path: Path) -> dict:
+    if path.is_file():
+        return json.loads(path.read_text())
+    return {"links": [], "files": [], "dirs": []}
+
+
+def save_state(path: Path, state: dict) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    tmp.replace(path)
+
+
+def apply(ops: list[dict], state_path: Path) -> None:
+    state = load_state(state_path)  # saved after every operation so a mid-run failure never orphans links
+    for op in ops:
+        if op["status"] != "NEW":
+            continue
+        dst: Path = op["dst"]
+        missing = [p for p in reversed(dst.parents) if not p.exists()]
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        state["dirs"] += [str(p) for p in missing if str(p) not in state["dirs"]]
+        save_state(state_path, state)
+        if op["kind"] == "link":
+            dst.symlink_to(op["src"])
+            state["links"].append({"dst": str(dst), "src": str(op["src"])})
+        else:
+            with dst.open("xb") as f:
+                f.write(op["content"])
+            state["files"].append({"dst": str(dst), "sha": sha(op["content"])})
+        save_state(state_path, state)
+
+
+def uninstall(state_path: Path, do_apply: bool, out) -> int:
+    state = load_state(state_path)
+    keep = {"links": [], "files": [], "dirs": []}
+    for e in state["links"]:
+        d = Path(e["dst"])
+        if d.is_symlink() and os.readlink(d) == e["src"]:
+            print(f"  [REMOVE ] link {d}", file=out)
+            if do_apply:
+                d.unlink()
+        else:
+            print(f"  [SKIP   ] {d} is no longer the link this tool created; left untouched", file=out)
+    for e in state["files"]:
+        d = Path(e["dst"])
+        if d.is_file() and not d.is_symlink() and sha(d.read_bytes()) == e["sha"]:
+            print(f"  [REMOVE ] file {d}", file=out)
+            if do_apply:
+                d.unlink()
+        else:
+            print(f"  [SKIP   ] {d} changed or missing; left untouched", file=out)
+    for d in sorted(state["dirs"], key=len, reverse=True):
+        p = Path(d)
+        if p.is_dir() and not p.is_symlink() and (not any(p.iterdir()) or not do_apply):
+            print(f"  [RMDIR  ] {p} (only if empty after the links above are removed)", file=out)
+            if do_apply:
+                p.rmdir()
+    if do_apply:
+        state_path.unlink(missing_ok=True)
+    return 0
+
+
+# ---------- product side ----------
+PRODUCT_AGENTS = """# {name} — 製品固有の指示
+
+ハーネスの共通規範（親ディレクトリのAGENTS.md、共通Skills、role）はここへ複製しない。ここには**この製品だけの**情報を書く。
+
+## 製品
+- 目的・利用者:
+- 技術スタックとコマンド（build / test / lint）:
+- 触ってはいけない領域・本番や外部サービスとの境界:
+
+## 記録
+- 知見・判断・構成・改善履歴・計測は `docs/engineering/`（初期記録は `install.py init-product` が生成）。
+"""
+
+
+def product_files(name: str) -> dict[str, bytes]:
+    src = REPO / "src"
+    files = ex.build_bundle(src, "codex-project")
+    out = {"AGENTS.md": PRODUCT_AGENTS.format(name=name).encode()}
+    pat = re.compile(r"(?<!!)\[([^\]\n]*)\]\(([^)\n#]+)(#[^)\n]*)?\)")
+    mine = {"architecture", "lessons-learned", "decision-log"}
+    for n in sorted(mine):
+        t = files[f"docs/engineering/{n}.md"].decode()
+        # harness-owned docs are not copied into the product repo: keep the name, drop any link to a file we do not produce
+        t = pat.sub(lambda m: m.group(0) if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", m.group(2)) or
+                    (m.group(2).endswith(".md") and m.group(2)[:-3] in mine) else m.group(1), t)
+        out[f"docs/engineering/{n}.md"] = t.encode()
+    out["docs/engineering/improvement-backlog.md"] = (
+        "# 改善バックログ（この製品の記録）\n\n改善候補・承認・効果確認の履歴だけをここに残す。手順はハーネス共通文書の improvement-backlog を参照する。\n\n"
+        f"{ex.HISTORY_HEADING}\n\n{ex.HISTORY_STUB}").encode()
+    out["docs/engineering/metrics/.gitkeep"] = b""
+    return out
+
+
+def init_product(target: Path, do_apply: bool, out) -> int:
+    target = Path(os.path.abspath(target.expanduser()))
+    if not NAME.match(target.name):
+        raise InstallError("product directory name is unsafe")
+    if not target.is_dir():
+        raise InstallError("product directory must already exist (this tool does not create products)")
+    ops = [{"kind": "file", "dst": target / rel, "content": body} for rel, body in product_files(target.name).items()]
+    conflicts = report(ops, out)
+    if conflicts:
+        print(f"ABORT: {conflicts} existing file(s) would be overwritten; nothing was changed.", file=out)
+        return 2
+    if do_apply:
+        for op in ops:
+            if op["status"] == "NEW":
+                op["dst"].parent.mkdir(parents=True, exist_ok=True)
+                with op["dst"].open("xb") as f:
+                    f.write(op["content"])
+        print("Initial records created. Edit AGENTS.md for this product.", file=out)
+    else:
+        print("DRY-RUN: nothing changed. Re-run with --apply.", file=out)
+    return 0
+
+
+def doctor(products: Path, out) -> int:
+    """Product AGENTS.md must hold product-specific text only: no line of the harness core may be repeated."""
+    cores = [REPO / "dist/codex-global/AGENTS.md", REPO / "dist/claude-global/AGENTS.md"]
+    if not all(c.is_file() for c in cores):
+        raise InstallError("dist is missing; run export.py first")
+    core_lines = {l.strip() for c in cores for l in c.read_text().splitlines() if len(l.strip()) >= 20}
+    bad = 0
+    for d in sorted(p for p in products.iterdir() if p.is_dir() and not p.name.startswith(".")) if products.is_dir() else []:
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            f = d / name
+            if f.is_file():
+                dup = [l for l in f.read_text().splitlines() if l.strip() in core_lines]
+                skills = [p for p in (d / ".claude/skills", d / ".agents/skills") if p.exists()]
+                if dup or skills:
+                    bad += 1
+                    print(f"  [DUPLICATE] {f}: {len(dup)} core line(s) repeated" + (f"; also has {[str(s) for s in skills]}" if skills else ""), file=out)
+    print("doctor: " + ("OK, no double-loaded rules found" if not bad else f"{bad} problem(s)"), file=out)
+    return 1 if bad else 0
+
+
+# ---------- cli ----------
+def run_install(a, out) -> int:
+    home = a.home.resolve() if a.home else Path.home().resolve()
+    products = Path(os.path.abspath(a.products_dir.expanduser())) if a.products_dir else home / "Products"
+    for var in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+        if os.environ.get(var):
+            print(f"WARNING: ${var} is set; tools may read their config from there instead of the home paths used below.", file=out)
+    dist = a.dist.resolve()
+    res = va.validate(REPO / "src", dist)
+    if res["errors"]:
+        raise InstallError("dist is stale or invalid; regenerate: " + "; ".join(res["errors"][:2]))
+    ops = build_plan(a.tool, dist, products, home, a.codex_mode)
+    print(f"{'APPLY' if a.apply else 'DRY-RUN'}: tool={a.tool} products={products} home={home} codex-mode={a.codex_mode}", file=out)
+    conflicts = report(ops, out)
+    if a.tool in ("codex", "both"):
+        print("\nCodex: " + CODEX_NOTE[a.codex_mode], file=out)
+    print("\nNot applied (merge by hand): ~/.claude/settings.json env (see settings.fragment.json), ~/.codex/config.toml (see config.fragment.toml).", file=out)
+    print("Unverified without the CLIs: whether a symlinked CLAUDE.md resolves @AGENTS.md; Skills/agents discovery through symlinks.", file=out)
+    if conflicts:
+        print(f"\nABORT: {conflicts} conflict(s). Nothing was changed, even with --apply.", file=out)
+        return 2
+    if not a.apply:
+        print("\nDRY-RUN: nothing changed. Re-run with --apply.", file=out)
+        return 0
+    apply(ops, a.state)
+    print(f"\nApplied. State recorded in {a.state} (needed for uninstall). Start a NEW session to load the rules.", file=out)
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--self-test", action="store_true")
+    sub = p.add_subparsers(dest="cmd")
+    for name in ("install", "uninstall"):
+        s = sub.add_parser(name)
+        s.add_argument("--apply", action="store_true", help="actually change files (default: dry-run)")
+        s.add_argument("--state", type=Path, default=STATE)
+        if name == "install":
+            s.add_argument("--tool", choices=("claude", "codex", "both"), default="both")
+            s.add_argument("--products-dir", type=Path, default=None, help="default: <home>/Products")
+            s.add_argument("--codex-mode", choices=("A", "B", "C"), default="C")
+            s.add_argument("--dist", type=Path, default=REPO / "dist")
+            s.add_argument("--home", type=Path, help="override the home directory (testing only; the default products dir follows it)")
+    s = sub.add_parser("init-product"); s.add_argument("dir", type=Path); s.add_argument("--apply", action="store_true")
+    s = sub.add_parser("doctor"); s.add_argument("--products-dir", type=Path, default=Path("~/Products"))
+    return p
+
+
+def self_test() -> None:
+    import io
+    if not __debug__:
+        raise SystemExit("self-test relies on assert; do not run with python -O")
+    with tempfile.TemporaryDirectory(prefix="harness-install-") as td:
+        base = Path(td).resolve()
+        dist = REPO / "dist"
+        for t in ex.TARGETS:  # use the real generated bundles (regenerated if absent)
+            if not (dist / t / ex.MARKER).is_file():
+                ex.export_bundle(REPO / "src", dist / t, t)
+        home, products, state = base / "home", base / "Products", base / "state.json"
+        home.mkdir(); products.mkdir()
+        P = parser()
+
+        def run(*argv):
+            buf = io.StringIO()
+            args = P.parse_args(list(argv))
+            if args.cmd == "install":
+                rc = run_install(args, buf)
+            elif args.cmd == "uninstall":
+                rc = uninstall(args.state, args.apply, buf)
+            elif args.cmd == "init-product":
+                rc = init_product(args.dir, args.apply, buf)
+            else:
+                rc = doctor(args.products_dir, buf)
+            return rc, buf.getvalue()
+        common = ["--products-dir", str(products), "--home", str(home), "--state", str(state)]
+        # dry-run changes nothing and shows destinations
+        rc, text = run("install", *common)
+        assert rc == 0 and "DRY-RUN" in text and "[NEW" in text and not any(home.iterdir()) and not any(products.iterdir())
+        assert "codex-mode=C" in text and "全体適用" in text
+        # apply creates links only
+        rc, _ = run("install", "--apply", *common)
+        assert rc == 0 and (home / ".claude/skills/code-review").is_symlink() and (products / "AGENTS.md").is_symlink()
+        assert (home / ".codex/AGENTS.md").is_symlink() and (home / ".agents/skills/_shared").is_symlink()
+        assert (products / "CLAUDE.md").read_text().strip().endswith("@AGENTS.md")
+        # idempotent
+        rc, text = run("install", "--apply", *common)
+        assert rc == 0 and "[NEW" not in text
+        # uninstall dry-run changes nothing; apply removes only our links, keeps foreign files
+        (home / ".claude/skills/my-own-skill").mkdir()
+        rc, _ = run("uninstall", "--state", str(state))
+        assert (home / ".claude/skills/code-review").is_symlink()
+        run("uninstall", "--apply", "--state", str(state))
+        assert not (home / ".claude/skills/code-review").exists() and (home / ".claude/skills/my-own-skill").is_dir()
+        assert not state.exists() and not (products / "AGENTS.md").exists()
+        # a conflicting existing file aborts the whole run, with backup path and diff, and nothing is changed
+        (home / ".codex").mkdir(exist_ok=True); (home / ".codex/AGENTS.md").write_text("my own rules\n")
+        rc, text = run("install", "--apply", *common)
+        assert rc == 2 and "CONFLICT" in text and "harness-backup-" in text and "my own rules" in text
+        assert (home / ".codex/AGENTS.md").read_text() == "my own rules\n"
+        assert not (home / ".claude/skills/code-review").exists() and not state.exists()
+        # an existing foreign symlink is also a conflict
+        (home / ".codex/AGENTS.md").unlink(); (home / ".codex/AGENTS.md").symlink_to(base)
+        assert run("install", "--apply", *common)[0] == 2
+        (home / ".codex/AGENTS.md").unlink()
+        # uninstall leaves a link the user has since re-pointed
+        run("install", "--apply", *common)
+        l = home / ".claude/skills/bug-fix"; l.unlink(); l.symlink_to(base)
+        rc, text = run("uninstall", "--apply", "--state", str(state))
+        assert l.is_symlink() and "SKIP" in text
+        l.unlink()
+        # codex mode A writes envrc under Products only; B writes a marker; neither touches config.toml/auth
+        s2 = base / "state2.json"
+        h2, p2 = base / "h2", base / "P2"; h2.mkdir(); p2.mkdir()
+        a2 = ["--products-dir", str(p2), "--home", str(h2), "--state", str(s2), "--tool", "codex"]
+        assert run("install", "--apply", "--codex-mode", "A", *a2)[0] == 0
+        assert f"export CODEX_HOME={p2 / '.codex-home'}\n" == (p2 / ".envrc").read_text() and not (h2 / ".codex/AGENTS.md").exists()
+        assert not (p2 / ".codex-home/auth.json").exists() and not (h2 / ".codex/config.toml").exists()
+        assert not (h2 / ".codex").exists(), "mode A must not touch the real ~/.codex at all"
+        assert (p2 / ".codex-home/tools/ai_harness").is_symlink()
+        run("uninstall", "--apply", "--state", str(s2))
+        assert run("install", "--apply", "--codex-mode", "B", *a2)[0] == 0 and (p2 / ".harness-root").is_file()
+        run("uninstall", "--apply", "--state", str(s2))
+        # a dangling or symlinked parent directory is a conflict (nothing written, nothing orphaned)
+        h3, s3 = base / "h3", base / "state3.json"; h3.mkdir(); (h3 / ".claude").mkdir()
+        (h3 / ".claude/skills").symlink_to(base / "nowhere")
+        a3 = ["--products-dir", str(base / "P3"), "--home", str(h3), "--state", str(s3), "--tool", "claude"]
+        rc, text = run("install", "--apply", *a3)
+        assert rc == 2 and "is a symlink" in text and not (base / "P3").exists() and not s3.exists()
+        (h3 / ".claude/skills").unlink(); (base / "elsewhere").mkdir(); (h3 / ".claude/skills").symlink_to(base / "elsewhere")
+        assert run("install", "--apply", *a3)[0] == 2 and not any((base / "elsewhere").iterdir())
+        # --home alone scopes the products dir too (a test run must never plan into the real ~/Products)
+        h4 = base / "h4"; h4.mkdir()
+        rc, text = run("install", "--home", str(h4), "--state", str(base / "s4.json"), "--tool", "claude")
+        assert f"products={h4 / 'Products'}" in text and "/Users/" not in text.replace(str(REPO), "")
+        # an .envrc path that could inject shell is refused
+        weird = base / "P $(x)"; weird.mkdir()
+        try:
+            run("install", "--apply", "--codex-mode", "A", "--products-dir", str(weird), "--home", str(h4), "--state", str(base / "s5.json"), "--tool", "codex")
+        except InstallError:
+            pass
+        else:
+            raise AssertionError("unsafe envrc path accepted")
+        assert not (weird / ".envrc").exists()
+        # product init: dry-run default, never overwrites, no harness text copied, doctor passes
+        prod = products / "shop"; prod.mkdir()
+        rc, text = run("init-product", str(prod))
+        assert rc == 0 and "DRY-RUN" in text and not (prod / "AGENTS.md").exists()
+        assert run("init-product", "--apply", str(prod))[0] == 0 and (prod / "docs/engineering/lessons-learned.md").is_file()
+        (prod / "AGENTS.md").write_text("mine\n")
+        assert run("init-product", "--apply", str(prod))[0] == 2 and (prod / "AGENTS.md").read_text() == "mine\n"
+        (prod / "AGENTS.md").write_text(PRODUCT_AGENTS.format(name="shop"))
+        for f in (prod / "docs/engineering").glob("*.md"):
+            assert not re.search(r"\]\((?!https?:)[^)]*(agent-workflow|testing-strategy|development-principles)", f.read_text()), "link to harness-owned doc survived"
+        pat = re.compile(r"\]\((?!https?:)([^)]+\.md)")
+        for f in (prod / "docs/engineering").glob("*.md"):
+            for tgt in pat.findall(f.read_text()):
+                assert (f.parent / tgt).exists(), f"{f.name} links to harness-owned {tgt}"
+        import contextlib
+        real_repo_dist = REPO / "dist"
+        assert run("doctor", "--products-dir", str(products))[0] == 0
+        core_line = next(l for l in (real_repo_dist / "codex-global/AGENTS.md").read_text().splitlines() if len(l.strip()) >= 20)
+        (prod / "AGENTS.md").write_text(PRODUCT_AGENTS.format(name="shop") + core_line + "\n")
+        rc, text = run("doctor", "--products-dir", str(products))
+        assert rc == 1 and "DUPLICATE" in text
+    print("PASS install self-test: dry-run default, conflict abort with backup+diff, idempotence, uninstall removes only own links, modes A/B/C, init-product no-overwrite, doctor duplicate detection")
+
+
+def main() -> int:
+    a = parser().parse_args()
+    try:
+        if a.self_test:
+            self_test()
+            return 0
+        if a.cmd == "install":
+            return run_install(a, sys.stdout)
+        if a.cmd == "uninstall":
+            return uninstall(a.state, a.apply, sys.stdout)
+        if a.cmd == "init-product":
+            return init_product(a.dir, a.apply, sys.stdout)
+        if a.cmd == "doctor":
+            return doctor(Path(os.path.abspath(a.products_dir.expanduser())), sys.stdout)
+        parser().error("a command or --self-test is required")
+    except (InstallError, ex.ExportError, OSError, ValueError) as e:
+        print(f"Refused: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

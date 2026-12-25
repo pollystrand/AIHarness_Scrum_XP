@@ -1,0 +1,7 @@
+# Fixed allowlist: only listed names are read from src/. Product-owned records never belong here.
+roles = ["analyst", "architect", "developer", "qa", "release-reviewer", "reviewer", "security", "ux-reviewer"]
+skills = ["architecture-design", "bug-fix", "development-orchestration", "feature-development", "code-review", "release-readiness", "requirements-analysis", "retrospective", "security-review", "seo-review", "test-execution", "ux-review"]
+docs = ["role-contract", "roles", "delegation", "execution-flow", "findings-contract", "permissions-and-cost", "request-examples", "xp-checkpoints", "sources", "testing-isolation", "tdd-and-ci", "acceptance-test", "agent-workflow", "definition-of-done", "development-principles", "improvement-backlog", "measurement-guide", "requirements-traceability", "reusable-setup", "testing-strategy", "global-scope"]
+templates = ["architecture", "lessons-learned", "decision-log"]
+files = ["examples/harness-check.yml", "examples/acceptance_demo/starter/favorites.py", "examples/acceptance_demo/evaluate.py", "tools/ai_harness/metrics.py"]
+claude_files = ["tools/ai_harness/stop_usage.py"]
