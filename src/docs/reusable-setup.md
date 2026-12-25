@@ -18,7 +18,11 @@
 - 製品所有: 製品のAGENTS.mdと `docs/engineering/` の記録。ハーネス側へ書き込まない（[global-scope.md](global-scope.md)）。
 - 同じ規範を二重に載せない。製品のAGENTS.mdには製品固有の差分だけを書く。`doctor` が重複行と、製品内に複製されたSkillsを検出する。
 
-## 手順（Python 3.11以上）
+## Zipで受け取った場合（Python 3.9以上）
+
+配布Zipには `GUIDE.pdf`（導入・利用ガイド）、`install.py`、`bundles/`（生成済みの4 bundle）、`SHA256SUMS` が入っている。展開したフォルダを `~/Products/.harness` に置き、そこで `python3 install.py install`（試行表示）→ `--apply` → `init-product <製品> --apply` → `doctor` を実行する。`install.py` は同梱の `SHA256SUMS` で破損・編集を検査し、衝突時は何も変更せず中断する。導入後はフォルダを移動しない。更新は旧フォルダを新しい版で置き換え、再度 `install` を実行する。詳細は `GUIDE.pdf`。
+
+## 手順（開発リポジトリから。Python 3.11以上）
 
 ```sh
 git clone <このリポジトリ> ~/Products/.harness && cd ~/Products/.harness

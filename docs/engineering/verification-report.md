@@ -1,5 +1,12 @@
 # 検証報告 — 2026.11.29-rc2 軽量化
 
+## 運用面の確認（2026-12-26）
+
+1. **トークン**: 静的推定のみ。実トークンは未計測（CLI未導入）。Lite/Standardの指示文は約2.3〜3.4k字（常時）、Standardは加えて毎回の子1。Full(L2)は共通文書を全部読む上限で約29k字。許容可否は**実測で判断する**（Stopフックの記録とAT-17の比較）。
+2. **導入**: 清潔なコピー＋隔離homeで export → validate → install(dry-run→apply) → init-product → doctor を通して成功。システムPython 3.9は明確なメッセージで停止。未解決: 配布元URL・利用条件（DISTRIBUTION_TERMS）未確定、Windows未検証、単一コマンドの導入なし、設定断片は手動統合。
+3. **Scrum/XP**: XPの技術プラクティス（TDD、リファクタ、小さな統合/CI、シンプル設計、Driver/Navigator、小さなリリース）は規則・Skill・検査に反映。Scrumは経験主義（透明性・検査・適応）、DoD、振り返り、改善バックログ、人間の価値判断を反映。**無い**: Sprint/Sprintゴール/Sprintレビュー/インクリメント、見積・計画ゲーム、持続可能なペース（意図的に正式なScrumイベントの代替としない旨を明記済み）。
+4. **文言**: 配布物から開発中の表記（RC2見出し、AT-12/13の旧export/ZIP記述、検証報告への参照、フェーズ/legacy言及、「今回の改訂」）を除去。残るのはCHANGELOGの版履歴（保持が条件）、「旧版」（API互換の語）、「/path/to」（引数の例）。
+
 ## 再構成フェーズ3: 変更前後の比較（2026-12-26）
 
 計測: `python3 tools/measure_load.py`（旧は `legacy/`、新は `dist/` の同一シナリオ）。**文字数の静的推定であり、実トークン数は未計測**（CLI未導入）。子エージェント数は規則上の想定で、Standardは1のまま（案A〜Cは承認待ち）。
@@ -156,3 +163,27 @@ Codex版 2026.11.27-rc1 を移植したリリース候補。実行環境：Pytho
 | 外部公開・ライセンス | 保留。権利者による判断が必要 |
 
 静的検査は構造・メタデータ・参照の確認であり、実機での発見・認識・行動・品質を保証しない。検証したコマンドの終了状態を記録する。次は[受入テスト](acceptance-test.md)に従い隔離されたrepoで実機を検証する。
+
+## 配布パッケージ（Zip）の確認
+
+`package.py --zip` が `release/ai-harness-<版>/`（GUIDE.pdf・README・install.py・SHA256SUMS・DISTRIBUTION_TERMS・CHANGELOG・bundles 4種）とZipを作る。開発用ファイル（legacy・計画・検証記録・提案・.git・マーカー）、シンボリックリンク、ローカルパスは検査で拒否する。
+
+| 項目 | 結果 |
+| --- | --- |
+| Zip展開 → `/usr/bin/python3`（3.9.6）で install 試行表示→適用→init-product→doctor→uninstall（一時HOME） | PASS（リンク47作成・0へ復元） |
+| bundles内ファイルを1行改変 | install が checksum mismatch で拒否（PASS） |
+| GUIDE.pdf | Chromeでの生成を確認（13ページ、表紙を目視）。全ページの目視は未実施 |
+| 実環境のホーム・実設定 | 変更なし（一時HOMEのみ） |
+| CLI実機（Claude Code/Codex） | NOT RUN（従来どおり未確認） |
+
+注意: `doctor` は SHA256SUMS を検査しない。配布Zip内のbundleは生成物であり直接編集しない。
+
+## 追記（Windows対応・legacy削除）
+
+- `legacy/` を削除した（利用者の承認済み。`git rm` のみで、コミットはしていない。過去の内容はgit履歴に残る）。`measure_load.py` は legacy が無ければ「after」のみを表示する。
+- `install.py` のWindows対応: シンボリックリンク作成の権限エラーを開発者モードの案内に変換、ディレクトリリンク指定、junction/`\\?\` 形式のリンク先比較、UTF-8での読み書き、コンソールの文字コードで落ちない出力。ガイドの付録にPowerShell手順（robocopyでの非上書きコピーを含む）。
+- Windows実機では NOT RUN（macOSのself-testのみ）。パス比較関数は文字列として確認。
+
+## 追記（提案Bの適用）
+
+人間の承認を受け、提案B（lint・型・テストを先に機械実行し、結果と差分だけをReviewerへ渡す）を適用した。patchは正本の変更後に当たらなかったため、同じ2か所（`src/AGENTS.md` のStandard行、`src/skills/code-review/SKILL.md`）を手で反映した。A・Cは未適用のまま。再生成後 export/validate/install self-test は PASS。安全・権限・必須検査の規則は変更していない（検査が増える方向）。Standardの文字数は約+60字（3402→3465）。

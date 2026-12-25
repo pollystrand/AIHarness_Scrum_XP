@@ -17,12 +17,7 @@
 | 改善の検証・レビュー・承認・効果確認 | retrospective、improvement-backlog.md、measurement-guide.md | AT-09/10。人間承認対象の差分を固定 |
 | プロダクトと基盤の2つの循環 | roles.md/delegation.md/execution-flow.md、release-readiness、improvement-backlog.md | 人間の価値判断とプロセス改善の分離 |
 | 効果測定 | measurement-guide.md、metrics.py | スクリプトself-test、AT-11、比較試行 |
-<!--if:claude-->
-| 他プロダクトへの再利用 | reusable-setup.md、export.py | project exportセルフテスト、AT-12/13 |
-<!--endif-->
-<!--if:codex-->
-| 他プロダクトへの再利用 | reusable-setup.md、export.py | 両layoutセルフテスト、AT-12/13 |
-<!--endif-->
+| 他プロダクトへの再利用 | reusable-setup.md、install.py、export.py | export/validate/installのセルフテスト、AT-12/13 |
 | ハーネス自体のYAGNI | AGENTS.md、development-orchestration、retrospective | Level別起動、改善の削除・縮小、AT-03/10 |
 
-静的・ローカル検証の結果、未実施事項はハーネス本体のdocs/engineering/verification-report.md（配布物には含まない）。正式なScrumイベントや従来のペアプログラミングそのものの代替とは主張しない。価値や生産性の向上は仮説であり、実測で検査する。
+静的・ローカル検証の結果と未実施事項は、ハーネスのリポジトリの検証報告に記録する。正式なScrumイベントや従来のペアプログラミングそのものの代替とは主張しない。価値や生産性の向上は仮説であり、実測で検査する。

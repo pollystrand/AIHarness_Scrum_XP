@@ -12,7 +12,9 @@ AIにコードを書かせるだけでなく、検査と適応を開発フロー
 | `tools/ai_harness/export.py` | 正本から4 bundle（claude-project / claude-global / codex-project / codex-global）を `dist/` へ生成 |
 | `tools/ai_harness/validate.py` | 正本と生成物の構造・メタデータ・リンク・再現性を検査 |
 | `docs/engineering/` | このハーネス自身の記録（検証報告、決定、計画、改善履歴）。配布物には含めない |
-| `legacy/` | 再構成前の4ディレクトリ（生成物との差分確認後に削除する案。削除は未承認） |
+| `tools/ai_harness/package.py` | 配布用フォルダ `release/ai-harness-<版>/`（GUIDE.pdf・install.py・bundles・SHA256SUMS）と任意でZipを作る。配布物のみを含む |
+| `docs/guide/guide.html` | 導入・利用ガイドの元（PDFへ変換して同梱） |
+| `release/` | 配布用の出力（.gitignore。コミットしない） |
 | `dist/` | 生成物（.gitignore。コミットしない） |
 
 ## 使い方（Python 3.11+）
@@ -20,6 +22,7 @@ AIにコードを書かせるだけでなく、検査と適応を開発フロー
 ```sh
 python3 tools/ai_harness/export.py --out dist        # 4 bundle を生成（インストールはしない）
 python3 tools/ai_harness/validate.py --dist dist     # 正本・生成物の検査（再現性・リンク）
+python3 tools/ai_harness/package.py --zip            # 配布フォルダとZipを release/ に作る（Chromeでguide.htmlをPDF化）
 python3 tools/ai_harness/validate.py --self-test
 python3 tools/ai_harness/export.py --self-test
 ```

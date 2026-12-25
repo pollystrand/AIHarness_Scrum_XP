@@ -15,6 +15,7 @@ description: PR、確定した実装差分、指定ファイルを独立して�
 - PRレビュー、実装後の独立確認、指定範囲のコード評価で使う。
 - 優先度・権限は[AGENTS](../../AGENTS.md)、原則は[development-principles](../../docs/development-principles.md)を必要な箇所だけ参照する。
 - 独立性と差分固定の運用は[delegation](../../docs/delegation.md)に従う。指摘の重要度・報告形式は[findings-contract](../../docs/findings-contract.md)。
+- 親がlint/型/テストの実行結果を渡している場合は再実行せず結果を前提にし、差分と結果だけでは判断できない呼出元・契約だけを自分で追う。機械検査が未実行・失敗のまま完了判定の根拠にしない。
 
 ## 2. 入力と開始条件
 - hashを使う場合は単一ファイルと集約値を区別し、対象ファイル一覧・計算法・レビュー時点の差分との対応を照合する。
