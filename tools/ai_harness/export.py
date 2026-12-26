@@ -252,7 +252,9 @@ def destination_path(source: Path, destination: Path) -> Path:
     resolved = raw.resolve()
     home = Path.home().resolve()
     dist = (REPO / "dist").resolve()
-    if (resolved == home or home in resolved.parents) and not (resolved == dist or dist in resolved.parents):
+    tmp = Path(tempfile.gettempdir()).resolve()  # on Windows the temp dir lives under the home directory
+    in_tmp = tmp in resolved.parents
+    if (resolved == home or home in resolved.parents) and not (resolved == dist or dist in resolved.parents or in_tmp):
         raise ExportError("Direct export into the home directory is forbidden; use a temporary bundle or <repo>/dist")
     if (resolved == REPO or REPO in resolved.parents) and not (resolved == dist or dist in resolved.parents):
         raise ExportError("Inside this repository only <repo>/dist may be generated into")
