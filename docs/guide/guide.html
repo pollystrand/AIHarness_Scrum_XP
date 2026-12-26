@@ -159,12 +159,12 @@ python3 install.py init-product ~/Products/myshop --apply</pre>
 <table>
   <tr><th style="width:8%">方式</th><th style="width:36%">内容</th><th>副作用・注意</th></tr>
   <tr><td><b>C</b><br>（既定）</td><td>規範を <code>~/.codex/AGENTS.md</code>、Skillを <code>~/.agents/skills</code> に置く（全体適用）</td><td>最も簡単で確実。ただし <b><code>~/Products</code> 以外のすべてのリポジトリ・セッションにも同じ規範が適用</b>されます。<code>~/.codex/AGENTS.md</code> が既にある場合は衝突として中断します。</td></tr>
-  <tr><td><b>A</b></td><td>direnv で <code>~/Products</code> 配下だけ <code>CODEX_HOME</code> を <code>~/Products/.codex-home</code> に切り替える</td><td>direnv が必要（<code>direnv allow</code> は自分で実行）。<code>CODEX_HOME</code> 配下は<b>別の <code>auth.json</code>・セッション履歴・<code>config.toml</code></b> になります。ツールは認証情報を作らず、リンクもしません（新しい <code>CODEX_HOME</code> で <code>codex login</code> するか、自分で扱いを決めてください）。実際の <code>~/.codex</code> には触れません。Skillだけは探索の仕様上 <code>~/.agents/skills</code>（全体）に置かれます。</td></tr>
+  <tr><td><b>A</b></td><td>direnv（Windows では起動スクリプト）で <code>~/Products</code> 配下だけ <code>CODEX_HOME</code> を <code>~/Products/.codex-home</code> に切り替える</td><td>direnv が必要（<code>direnv allow</code> は自分で実行）。<code>CODEX_HOME</code> 配下は<b>別の <code>auth.json</code>・セッション履歴・<code>config.toml</code></b> になります。ツールは認証情報を作らず、リンクもしません（新しい <code>CODEX_HOME</code> で <code>codex login</code> するか、自分で扱いを決めてください）。実際の <code>~/.codex</code> には触れません。Skillだけは探索の仕様上 <code>~/.agents/skills</code>（全体）に置かれます。</td></tr>
   <tr><td><b>B</b></td><td><code>~/Products/.harness-root</code> を目印として置き、自分で <code>~/.codex/config.toml</code> に <code>project_root_markers = [".harness-root"]</code> を追記する</td><td><code>.git</code> がルート判定から外れるため、<code>~/Products</code> 外のリポジトリでAGENTS.mdやSkillの探索範囲が変わる可能性があります。<code>--tool codex</code> のみ指定できます。</td></tr>
 </table>
 <div class="note"><b>選び方の目安</b><br>
 ・まず試したい／他のリポジトリにも同じ規範を当てて構わない → <b>C</b><br>
-・規範を <code>~/Products</code> 配下に限定したい、direnv を使っている → <b>A</b>（認証の扱いを決められる場合）<br>
+・規範を <code>~/Products</code> 配下に限定したい、direnv（Windows は不要）を使っている → <b>A</b>（認証の扱いを決められる場合）<br>
 ・Codex の設定ファイルを自分で管理していて、探索範囲の変化を許容できる → <b>B</b></div>
 <pre>python3 install.py install --tool codex --codex-mode A     # 試行表示
 python3 install.py install --tool codex --codex-mode A --apply</pre>
@@ -272,7 +272,7 @@ py -3 install.py doctor</pre>
 <p><code>/XC /XN /XO</code> により、既存のファイルは上書きされません（robocopy の終了コード 0〜7 は正常です）。PowerShell の <code>Copy-Item</code> は既存ファイルを上書きするので使わないでください。</p>
 <h3>Windows での注意</h3>
 <ul>
-  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A（direnv）は Windows では使えず、<code>install.py</code> が拒否します。B は Windows 向けの手順を用意していません。</li>
+  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A は Windows では direnv の代わりに <code>$HOME\Products\codex-here.ps1</code> が作られます。Codex を <code>.\codex-here.ps1</code> で起動したときだけ <code>CODEX_HOME</code> が <code>~\Products\.codex-home</code> に切り替わります（通常の <code>codex</code> 起動は従来どおり <code>~\.codex</code>）。B は Windows 向けの手順を用意していません。</li>
   <li>計測ツールは <code>py -3 $HOME\.claude\tools\ai_harness\metrics.py ...</code>（Codex は <code>$HOME\.codex\tools\ai_harness\</code>）で呼びます。</li>
   <li>Stop フック（任意）の断片は <code>python3 "$HOME/..."</code> と書かれています。Windows では <code>command</code> を <code>python "%USERPROFILE%\.claude\tools\ai_harness\stop_usage.py"</code> などに直す必要があり、使わなくても支障はありません。</li>
   <li><code>~/Products/CLAUDE.md</code> のリンクが <code>@AGENTS.md</code> を解決しない場合は、中身が <code>@AGENTS.md</code> の 1 行だけの通常ファイルに置き換えてください。</li>
