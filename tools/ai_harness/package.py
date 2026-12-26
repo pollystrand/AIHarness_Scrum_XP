@@ -54,7 +54,7 @@ python3 install.py doctor
 - 導入後はこのフォルダを移動・削除しないでください（リンクが指しています）。
 - 既存ファイルがあると衝突として何もせず中断します。上書きや退避は自動では行いません。
 - 取り消し: `python3 install.py uninstall --apply`
-- 1つのリポジトリに自己完結で入れたい場合は `bundles/<claude|codex>-project/` を手動でコピーします（GUIDE.pdf の4-1）。
+- 1つのリポジトリに自己完結で入れたい場合は `bundles/<claude|codex>-project/` を`python3 install.py project <リポジトリ> --tool claude|codex` で入れます。更新も同じコマンドで、育てた記録と自分の編集は保たれます（GUIDE.pdf の4-1）。
 
 ## 同梱物
 

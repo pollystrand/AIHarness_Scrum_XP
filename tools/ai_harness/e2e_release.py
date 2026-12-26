@@ -58,6 +58,17 @@ def main() -> int:
         out = run(["install.py", "doctor", "--products-dir", str(products)], harness)
         assert "OK" in out
         run(["install.py", "install", *common], harness)  # idempotent re-run: no conflict
+        # project form: install, keep my record on re-run
+        repo = base / "repo"
+        repo.mkdir()
+        run(["install.py", "project", str(repo), "--tool", "claude"], harness)
+        assert not (repo / "AGENTS.md").exists(), "project dry-run changed something"
+        run(["install.py", "project", str(repo), "--tool", "claude", "--apply"], harness)
+        mine = repo / "docs/engineering/lessons-learned.md"
+        assert (repo / "AGENTS.md").is_file() and mine.is_file() and (repo / ".harness-project.json").is_file()
+        mine.write_text("MY LESSONS\n", encoding="utf-8")
+        out = run(["install.py", "project", str(repo), "--tool", "claude", "--apply"], harness)
+        assert mine.read_text(encoding="utf-8") == "MY LESSONS\n" and "[UPDATE" not in out
         # tamper: a changed bundle file must be refused
         core = harness / "bundles/claude-global/AGENTS.md"
         original = core.read_bytes()

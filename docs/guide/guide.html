@@ -142,14 +142,20 @@ python3 install.py init-product ~/Products/myshop --apply</pre>
   <tr><th style="width:18%"></th><th>global（推奨）</th><th>project</th></tr>
   <tr><th>向く場面</th><td>複数の製品で同じハーネスを使う</td><td>1つのリポジトリに閉じて使う・他の人に渡すリポジトリへ同梱する</td></tr>
   <tr><th>置き場所</th><td>ハーネスは1か所。製品へは複製しない</td><td>ハーネス一式をそのリポジトリに入れる（<code>AGENTS.md</code>、<code>.claude/</code> または <code>.agents/</code> と <code>.codex/</code>、<code>docs/engineering/</code> ほか）</td></tr>
-  <tr><th>導入</th><td><code>install.py</code>（dry-run・衝突中断・取り消し付き）</td><td>手動コピー（下記）。<code>install.py</code> は使わない</td></tr>
-  <tr><th>更新</th><td>フォルダ差し替えだけで全製品に反映</td><td>リポジトリごとに再コピー</td></tr>
+  <tr><th>導入</th><td><code>install.py</code>（dry-run・衝突中断・取り消し付き）</td><td><code>install.py project</code>（dry-run 付き。下記）</td></tr>
+  <tr><th>更新</th><td>フォルダ差し替えだけで全製品に反映</td><td>リポジトリごとに同じコマンドを再実行（育てた記録と自分の編集は保たれます）</td></tr>
   <tr><th>注意</th><td>製品固有情報を共有側に書かない</td><td><b>global と併用しない</b>（規範が二重に読み込まれる）。doctor が検出します</td></tr>
 </table>
-<p>project の導入（既存ファイルを上書きしないコピー）:</p>
-<pre>cp -Rn bundles/claude-project/. /path/to/your-repo/    # 既存ファイルは上書きされません
-# コピーされなかったファイルがないか確認（特に AGENTS.md / CLAUDE.md）</pre>
-<p>Codex の場合は <code>bundles/codex-project/</code> を同様にコピーします。両方のツールを同じリポジトリで使う場合も、<code>AGENTS.md</code> は同内容ではない（呼び出し記法が <code>/skill</code> と <code>$skill</code> で異なる）ため、どちらかを選んでください。</p>
+<p>project の導入と更新（どちらも同じコマンドです。既定は試行表示）:</p>
+<pre>python3 install.py project /path/to/your-repo --tool claude           # 試行表示
+python3 install.py project /path/to/your-repo --tool claude --apply   # 実行（Codex は --tool codex）</pre>
+<table>
+  <tr><th style="width:26%">対象</th><th>扱い</th></tr>
+  <tr><td>育てた記録<br><span class="small">docs/engineering/ の architecture・lessons-learned・decision-log・improvement-backlog、metrics/</span></td><td>無ければ雛形を作り、<b>以後は一切変更しません</b>（更新でも上書きしません）。</td></tr>
+  <tr><td>ハーネスのファイル<br><span class="small">Skill・role・docs・tools・設定など</span></td><td>導入時のまま（編集していない）ものだけ、新しい版に置き換えます。<b>自分で編集した／元からあったファイル</b>は変更せず、差分を表示して知らせます（手で統合）。新しい版で配布されなくなったファイルは、未編集なら削除します。</td></tr>
+  <tr><td>製品の README.md など</td><td>CHANGELOG・README・DISTRIBUTION_TERMS は製品リポジトリにはコピーしません。</td></tr>
+</table>
+<p>導入記録は対象リポジトリの <code>.harness-project.json</code> に残ります（更新の判断に使うので削除しないでください。コミットしてチーム共有しても構いません）。<b>ツールを途中で切り替える（claude → codex）ことはできません。</b>両方のツールを同じリポジトリで使う場合も、<code>AGENTS.md</code> は呼び出し記法が <code>/skill</code> と <code>$skill</code> で異なるため、どちらかを選んでください。</p>
 
 <h3>4-2　ツール: Claude Code / Codex / 両方</h3>
 <p><code>--tool claude|codex|both</code>（既定 both）。使っているツールだけ指定すれば、もう一方のホーム配下には何も作りません。</p>
@@ -222,7 +228,9 @@ unzip ai-harness-&lt;新しい版&gt;.zip -d ~/Products
 mv ~/Products/ai-harness-&lt;新しい版&gt; ~/Products/.harness
 cd .harness && python3 install.py install          # 試行表示で確認
 python3 install.py install --apply                 # 追加・改名されたSkillのリンクを反映</pre>
-<p>リンクは同じパスを指すので、多くの場合は差し替えだけで新しい規範が使われます。導入記録は <code>~/Products</code> 側にあり、差し替えても残ります。更新後は<b>新しいセッション</b>を開始してください。CHANGELOG.md の「移行手順」も確認してください。</p>
+<p>リンクは同じパスを指すので、多くの場合は差し替えだけで新しい規範が使われます。新しい版で配布されなくなった（削除・改名された）Skill や role の古いリンクは、<code>install</code> の試行表示に <code>[PRUNE]</code> と出て、<code>--apply</code> で削除されます（このツールが作ったリンクで、自分で付け替えていないものだけ。もう一方のツールのリンクには触れません）。育てた記録は製品側にあるので影響しません。導入記録は <code>~/Products</code> 側にあり、差し替えても残ります。更新後は<b>新しいセッション</b>を開始してください。CHANGELOG.md の「移行手順」も確認してください。</p>
+<h3>project 形式の更新</h3>
+<p>新しい Zip を展開したフォルダで <code>python3 install.py project /path/to/your-repo --tool claude</code>（試行表示）→ 内容を確認して <code>--apply</code>。育てた記録と自分で編集したファイルは変更されず、差分だけが表示されます。</p>
 <h3>取り消し</h3>
 <pre>python3 install.py uninstall            # 試行表示
 python3 install.py uninstall --apply    # このツールが作ったリンク・目印だけを削除</pre>
@@ -267,9 +275,9 @@ py -3 install.py install --apply         # 実行
 py -3 install.py init-product $HOME\Products\myshop --apply
 py -3 install.py doctor</pre>
 <p>リンクは <code>$HOME\.claude\skills</code>、<code>$HOME\.claude\agents</code>、<code>$HOME\.codex</code>、<code>$HOME\.agents\skills</code> などの下に作られます。取り消しは <code>py -3 install.py uninstall --apply</code>、更新は <code>Remove-Item -Recurse -Force $HOME\Products\.harness</code> のあと新しい版を同じ場所へ展開して <code>install</code> をやり直します。</p>
-<h3>project 形式（手動コピー）</h3>
-<pre>robocopy bundles\claude-project C:\path\to\your-repo /E /XC /XN /XO</pre>
-<p><code>/XC /XN /XO</code> により、既存のファイルは上書きされません（robocopy の終了コード 0〜7 は正常です）。PowerShell の <code>Copy-Item</code> は既存ファイルを上書きするので使わないでください。</p>
+<h3>project 形式</h3>
+<pre>py -3 install.py project C:\path\to\your-repo --tool claude --apply</pre>
+<p>更新も同じコマンドです（4-1 を参照）。手動コピーは不要です。</p>
 <h3>Windows での注意</h3>
 <ul>
   <li><b>Codex の方式は C（既定）を推奨。</b>方式 A は Windows では direnv の代わりに <code>$HOME\Products\codex-here.ps1</code> が作られます。Codex を <code>.\codex-here.ps1</code> で起動したときだけ <code>CODEX_HOME</code> が <code>~\Products\.codex-home</code> に切り替わります（通常の <code>codex</code> 起動は従来どおり <code>~\.codex</code>）。B は Windows 向けの手順を用意していません。</li>

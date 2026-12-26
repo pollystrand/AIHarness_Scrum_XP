@@ -1,6 +1,8 @@
 # 変更履歴
 
-## 2026.12.20-rc3 — 正本の一本化と導入の整理
+## 1.0.0 — 正本の一本化と導入の整理
+
+- 版表記を日付形式（旧 `2026.12.20-rc3`）から通常のバージョン番号に変更した。Zipは `ai-harness-1.0.0.zip`。
 
 - 正本を `src/` の1か所にした。`tools/ai_harness/export.py` が claude-project / claude-global / codex-project / codex-global の4 bundle を生成する（生成物はコミットしない）。`validate.py` が正本と生成物の構造・リンク・再現性を検査する。
 - 規範本文は `AGENTS.md` が正本。Claude向けの `CLAUDE.md` は `@AGENTS.md` だけの1行ファイル。AGENTS.mdを直接読む条件は公式資料で確認したが（v2.1.277以降・CLAUDE.mdが無い場合）。そのため薄いCLAUDE.mdを維持する。
@@ -10,6 +12,7 @@
 - 共通docsを1ファイル1トピックに分割（旧 `agent-workflow.md` は目次として残る）。role共通契約を集約。
 - 任意のStopフック（Claude Code、自動では有効にしない）でトークン・子エージェント数を機械記録し、`metrics.py quick --usage-file` で取り込める。`metrics.py` に任意項目 input_tokens / output_tokens / child_agents を追加（schema v1後方互換）。
 - Standard（L1）のレビュー運用: 親がlint・型検査・テストを先に実行し、その結果と確定差分を独立Reviewerへ渡す。Reviewerは結果を再実行せず、文脈が必要な箇所だけ自分で読む（提案B・人間承認済み）。
+- 更新: `install` が新しい版で無くなったSkill/roleの古いリンクを `[PRUNE]` として削除（自分が作ったものだけ）。project形式は `install.py project` で導入・更新でき、育てた記録と自分の編集は保たれる。
 - Zip配布: `GUIDE.pdf`（導入・利用ガイド）、`install.py`、`SHA256SUMS` 付き。`install.py` はWindows（開発者モード＋PowerShell）にも対応。
 - 旧版の手動コピー構成（4系統）を廃止し、macOSで失敗していた `metrics.py --self-test` を修正。
 
@@ -35,7 +38,7 @@
 Codex版 2026.11.27-rc1 を基にしたClaude Code向けの移植候補版。
 
 - AGENTS.mdをCLAUDE.md、8種類のTOML agentをYAML frontmatter付きMarkdownへ移植。
-- 12種類のSkillsを.claude/skillsへ配置。code-reviewをharness-code-reviewへ改名し、標準コマンドとの衝突を回避（2026.12.20-rc3で `code-review` に再統一）。
+- 12種類のSkillsを.claude/skillsへ配置。code-reviewをharness-code-reviewへ改名し、標準コマンドとの衝突を回避（1.0.0で `code-review` に再統一）。
 - 親のConductor責務と子の委譲契約を区別。モデルはinherit、ツール制限と同時起動数/再委譲の補助設定を追加。
 - 検証・exportの形式をClaude Codeへ対応。project layoutのみ。元repoやホームへの変更・自動インストールはしない。
 - Codex版RC1のTDD、CI、小さなリリース、改善ループ、計測、比較fixtureを継承。Hooksは未導入。

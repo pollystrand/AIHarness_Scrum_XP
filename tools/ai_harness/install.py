@@ -208,6 +208,34 @@ def report(ops: list[dict], out) -> int:
     return conflicts
 
 
+def stale_links(ops: list, state_path: Path, dist: Path) -> list:
+    """Links recorded by an earlier install that this version no longer provides (renamed or removed Skills/agents).
+    Only links whose recorded source is inside a bundle used by THIS plan are considered, so installing
+    one tool never prunes the other tool's links."""
+    state = load_state(state_path)
+    planned = {op["dst"] for op in ops}
+    roots = set()
+    for op in ops:
+        if op["kind"] == "link":
+            try:
+                roots.add(op["src"].relative_to(dist).parts[0])
+            except (ValueError, IndexError):
+                pass
+    prefixes = [str(dist / r) + os.sep for r in roots]
+    found = []
+    for e in state["links"]:
+        d = Path(e["dst"])
+        if d in planned or not any(e["src"].startswith(x) for x in prefixes):
+            continue
+        if is_link(d) and same_target(link_target(d) or "", e["src"]):
+            found.append({"dst": d, "src": e["src"], "action": "PRUNE"})
+        elif is_link(d) or d.exists():
+            found.append({"dst": d, "src": e["src"], "action": "FORGET"})  # the user replaced it: leave it alone
+        else:
+            found.append({"dst": d, "src": e["src"], "action": "FORGET"})
+    return found
+
+
 # ---------- state ----------
 def load_state(path: Path) -> dict:
     if path.is_file():
@@ -221,8 +249,13 @@ def save_state(path: Path, state: dict) -> None:
     tmp.replace(path)
 
 
-def apply(ops: list[dict], state_path: Path) -> None:
+def apply(ops: list[dict], state_path: Path, stale: list = ()) -> None:
     state = load_state(state_path)  # saved after every operation so a mid-run failure never orphans links
+    for e in stale:
+        if e["action"] == "PRUNE":
+            remove_link(e["dst"])
+        state["links"] = [x for x in state["links"] if x["dst"] != str(e["dst"])]
+        save_state(state_path, state)
     for op in ops:
         if op["status"] != "NEW":
             continue
@@ -368,6 +401,121 @@ def verify_release(dist: Path) -> None:
         raise InstallError(f"files not listed in SHA256SUMS: {sorted(extra)[:3]}")
 
 
+# ---------- project form: install into / update a single repository ----------
+PROJECT_RECORD = ".harness-project.json"
+NOT_SHIPPED = {"README.md", "CHANGELOG.md", "DISTRIBUTION_TERMS.md", MARKER}  # harness-level files, never copied into a product repo
+RECORD_FILES = {f"docs/engineering/{n}.md" for n in ("architecture", "lessons-learned", "decision-log", "improvement-backlog")}
+
+
+def project_files(bundle: Path) -> dict:
+    out = {}
+    for f in sorted(bundle.rglob("*")):
+        if f.is_file() and not f.is_symlink():
+            rel = f.relative_to(bundle).as_posix()
+            if rel in NOT_SHIPPED or rel.endswith("/.DS_Store") or "__pycache__" in rel:
+                continue
+            out[rel] = f.read_bytes()
+    return out
+
+
+def project_sync(target: Path, tool: str, dist: Path, do_apply: bool, out) -> int:
+    """Install or update the self-contained project form without ever losing your own work.
+
+    - your records (architecture / lessons-learned / decision-log / improvement-backlog, metrics/) are created
+      when missing and never changed afterwards;
+    - a harness file is replaced only if it is still exactly what this tool installed (checked by hash);
+      a file you edited, or that already existed before, is kept and reported;
+    - a file the new version no longer ships is removed only if you never edited it."""
+    target = Path(os.path.abspath(target.expanduser()))
+    name = {"claude": "claude-project", "codex": "codex-project"}[tool]
+    bundle = dist / name
+    if not (bundle / "AGENTS.md").is_file():
+        raise InstallError(f"{bundle} is missing" + ("; run export.py first" if DEV else "; re-extract the Zip"))
+    if not target.is_dir():
+        raise InstallError(f"{target} is not a directory")
+    home = Path.home().resolve()
+    if target.resolve() in (home, Path(home.anchor)) or dist.resolve() == target.resolve() or dist.resolve() in target.resolve().parents:
+        raise InstallError("choose the product repository itself, not the home directory or the harness folder")
+    if is_link(target):
+        raise InstallError("target is a symlink; use the real path")
+    new = project_files(bundle)
+    rec_path = target / PROJECT_RECORD
+    rec = json.loads(rec_path.read_text(encoding="utf-8")) if rec_path.is_file() else {"tool": tool, "files": {}}
+    if rec["files"] and rec.get("tool") != tool:
+        raise InstallError(f"this repository was installed with the {rec.get('tool')} project form; remove it first or use that tool")
+    old = rec["files"]
+    plan = []
+    for rel, data in new.items():
+        dst = target / rel
+        for parent in [dst.parent, *dst.parent.parents]:
+            if parent == target or target not in parent.parents:
+                break
+            if is_link(parent) or (parent.exists() and not parent.is_dir()):
+                raise InstallError(f"{parent} is a symlink or not a directory; nothing was changed")
+        is_record = rel in RECORD_FILES or rel.startswith("docs/engineering/metrics/")
+        if is_link(dst):
+            plan.append(("KEEP", rel, "is a symlink"))
+        elif not dst.exists():
+            plan.append(("ADD", rel, "your record (created once, never changed again)" if is_record else ""))
+        else:
+            cur = sha(dst.read_bytes())
+            if cur == sha(data):
+                plan.append(("SAME", rel, "") if is_record or old.get(rel) == cur else ("ADOPT", rel, "already identical; now tracked"))
+            elif is_record:
+                plan.append(("KEEP", rel, "your record; never overwritten"))
+            elif rel in old and old[rel] == cur:
+                plan.append(("UPDATE", rel, "unchanged since installed; replaced by the new version"))
+            else:
+                plan.append(("KEEP", rel, "differs and is yours (edited or pre-existing); merge by hand, see diff"))
+    for rel, digest in sorted(old.items()):
+        if rel in new:
+            continue
+        dst = target / rel
+        if not dst.is_file() or is_link(dst):
+            plan.append(("FORGET", rel, "already gone"))
+        elif sha(dst.read_bytes()) == digest:
+            plan.append(("REMOVE", rel, "no longer shipped, never edited"))
+        else:
+            plan.append(("KEEP", rel, "no longer shipped but you edited it; left in place"))
+    print(f"{'APPLY' if do_apply else 'DRY-RUN'}: project form ({name}) -> {target}", file=out)
+    counts = {}
+    for st, rel, why in plan:
+        counts[st] = counts.get(st, 0) + 1
+        if st != "SAME":
+            print(f"  [{st:7}] {rel}" + (f"  ({why})" if why else ""), file=out)
+            if st == "KEEP" and rel in new and (target / rel).is_file() and not why.startswith("is a symlink"):
+                try:
+                    a = (target / rel).read_text(encoding="utf-8").splitlines()
+                    for line in list(difflib.unified_diff(a, new[rel].decode("utf-8").splitlines(), "yours", "harness", lineterm="", n=0))[:8]:
+                        print("             " + line, file=out)
+                except (UnicodeDecodeError, OSError):
+                    print("             (binary or unreadable; diff omitted)", file=out)
+    print("summary: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())), file=out)
+    print("Do not combine the project form with the global install in the same repository (rules would be loaded twice).", file=out)
+    if not do_apply:
+        print("\nDRY-RUN: nothing changed. Re-run with --apply.", file=out)
+        return 0
+    files = dict(old)
+    for st, rel, why in plan:
+        dst = target / rel
+        if st in ("ADD", "UPDATE"):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(dst.name + ".harness-tmp")
+            tmp.write_bytes(new[rel])
+            tmp.replace(dst)
+            if not (rel in RECORD_FILES or rel.startswith("docs/engineering/metrics/")):
+                files[rel] = sha(new[rel])
+        elif st == "ADOPT":
+            files[rel] = sha(new[rel])
+        elif st in ("REMOVE", "FORGET"):
+            if st == "REMOVE":
+                dst.unlink()
+            files.pop(rel, None)
+    save_state(rec_path, {"tool": tool, "files": files})
+    print(f"\nApplied. Install record: {rec_path} (keep it; it is how the next update knows which files are still untouched).", file=out)
+    return 0
+
+
 # ---------- cli ----------
 def run_install(a, out) -> int:
     home = a.home.resolve() if a.home else Path.home().resolve()
@@ -386,6 +534,12 @@ def run_install(a, out) -> int:
     ops = build_plan(a.tool, dist, products, home, a.codex_mode)
     print(f"{'APPLY' if a.apply else 'DRY-RUN'}: tool={a.tool} products={products} home={home} codex-mode={a.codex_mode}", file=out)
     conflicts = report(ops, out)
+    stale = stale_links(ops, state, dist)
+    for e in stale:
+        if e["action"] == "PRUNE":
+            print(f"  [PRUNE   ] link {e['dst']} (no longer provided by this version; removed with --apply)", file=out)
+        else:
+            print(f"  [FORGET  ] {e['dst']} was changed or removed by you; left untouched, dropped from the install record", file=out)
     if a.tool in ("codex", "both"):
         print("\nCodex: " + CODEX_NOTE[a.codex_mode], file=out)
     print("\nNot applied (merge by hand): ~/.claude/settings.json env (see settings.fragment.json), ~/.codex/config.toml (see config.fragment.toml).", file=out)
@@ -395,7 +549,7 @@ def run_install(a, out) -> int:
     if not a.apply:
         print("\nDRY-RUN: nothing changed. Re-run with --apply.", file=out)
         return 0
-    apply(ops, state)
+    apply(ops, state, stale)
     print(f"\nApplied. State recorded in {state} (needed for uninstall). Start a NEW session to load the rules.", file=out)
     return 0
 
@@ -417,6 +571,9 @@ def parser() -> argparse.ArgumentParser:
             s.add_argument("--dist", type=Path, default=None, help="default: bundles/ next to this script, or <repo>/dist")
             s.add_argument("--home", type=Path, help="override the home directory (testing only; the default products dir follows it)")
     s = sub.add_parser("init-product"); s.add_argument("dir", type=Path); s.add_argument("--apply", action="store_true"); s.add_argument("--dist", type=Path, default=None)
+    s = sub.add_parser("project", help="install or update the self-contained project form in ONE repository (keeps your records and edits)")
+    s.add_argument("dir", type=Path); s.add_argument("--tool", choices=("claude", "codex"), required=True)
+    s.add_argument("--apply", action="store_true"); s.add_argument("--dist", type=Path, default=None)
     s = sub.add_parser("doctor"); s.add_argument("--products-dir", type=Path, default=Path("~/Products")); s.add_argument("--dist", type=Path, default=None)
     return p
 
@@ -460,6 +617,25 @@ def self_test() -> None:
         assert rc == 0 and (home / ".claude/skills/code-review").is_symlink() and (products / "AGENTS.md").is_symlink()
         assert (home / ".codex/AGENTS.md").is_symlink() and (home / ".agents/skills/_shared").is_symlink()
         assert (products / "CLAUDE.md").read_text().strip().endswith("@AGENTS.md")
+        # an update drops links to Skills this version no longer provides, but only the ones this tool made,
+        # and never the other tool's links
+        cl_bundle = Path(link_target(home / ".claude/skills/code-review")).parent.parent
+        cx_bundle = cl_bundle.parent / "codex-global"
+        gone, mine, other = home / ".claude/skills/gone-skill", home / ".claude/skills/user-skill", home / ".codex/agents/x.toml"
+        st = load_state(state)
+        for dst, src in ((gone, cl_bundle / "skills/gone-skill"), (mine, cl_bundle / "skills/user-skill"), (other, cx_bundle / "agents/x.toml")):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.symlink_to(src if dst is not mine else base)
+            st["links"].append({"dst": str(dst), "src": str(src)})
+        save_state(state, st)
+        rc, text = run("install", "--tool", "claude", *common)
+        assert rc == 0 and "[PRUNE" in text and "gone-skill" in text and "[FORGET" in text and "x.toml" not in text and is_link(gone)
+        rc, text = run("install", "--tool", "claude", "--apply", *common)
+        recorded = {e["dst"] for e in load_state(state)["links"]}
+        assert rc == 0 and not is_link(gone) and is_link(mine) and is_link(other)
+        assert str(gone) not in recorded and str(mine) not in recorded and str(other) in recorded
+        mine.unlink(); other.unlink()
+        save_state(state, {**load_state(state), "links": [e for e in load_state(state)["links"] if e["dst"] != str(other)]})
         # idempotent
         rc, text = run("install", "--apply", *common)
         assert rc == 0 and "[NEW" not in text
@@ -528,6 +704,52 @@ def self_test() -> None:
             else:
                 raise AssertionError("unsafe envrc path accepted")
             assert not (weird / ".envrc").exists()
+        # project form: install, then update without losing records or edits
+        import io, shutil as _sh
+        real = cl_bundle.parent / "claude-project"
+        d1, repo = base / "d1", base / "repoP"
+        _sh.copytree(real, d1 / "claude-project"); repo.mkdir()
+        (repo / "README.md").write_text("my product\n", encoding="utf-8")
+        buf = io.StringIO(); assert project_sync(repo, "claude", d1, False, buf) == 0 and not (repo / "AGENTS.md").exists()
+        assert not (repo / PROJECT_RECORD).exists()
+        buf = io.StringIO(); assert project_sync(repo, "claude", d1, True, buf) == 0
+        assert (repo / "AGENTS.md").is_file() and (repo / PROJECT_RECORD).is_file() and (repo / "README.md").read_text(encoding="utf-8") == "my product\n"
+        skill_rel = next(r for r in project_files(real) if r.endswith("SKILL.md"))
+        doc_rel = "docs/engineering/execution-flow.md"
+        (repo / "docs/engineering/lessons-learned.md").write_text("MY LESSONS\n", encoding="utf-8")
+        (repo / skill_rel).write_text("my edited skill\n", encoding="utf-8")
+        # version 2: a doc changes, the edited skill changes, a record template changes, a file is removed, one is added
+        d2 = base / "d2"; _sh.copytree(d1, d2)
+        b2 = d2 / "claude-project"
+        (b2 / doc_rel).write_text("NEW DOC V2\n", encoding="utf-8")
+        (b2 / skill_rel).write_text("harness skill v2\n", encoding="utf-8")
+        (b2 / "docs/engineering/lessons-learned.md").write_text("TEMPLATE V2\n", encoding="utf-8")
+        (b2 / "docs/engineering/sources.md").unlink()
+        (b2 / "docs/engineering/brand-new.md").write_text("added in v2\n", encoding="utf-8")
+        buf = io.StringIO(); assert project_sync(repo, "claude", d2, False, buf) == 0
+        t = buf.getvalue()
+        assert "[UPDATE ] " + doc_rel in t and "[KEEP   ] " + skill_rel in t and "[ADD    ] docs/engineering/brand-new.md" in t
+        assert "[REMOVE ] docs/engineering/sources.md" in t and "lessons-learned.md" in t and "[KEEP   ] docs/engineering/lessons-learned.md" in t
+        assert (repo / "docs/engineering/sources.md").exists() and "DRY-RUN" in t
+        buf = io.StringIO(); assert project_sync(repo, "claude", d2, True, buf) == 0
+        assert (repo / doc_rel).read_text(encoding="utf-8") == "NEW DOC V2\n"
+        assert (repo / skill_rel).read_text(encoding="utf-8") == "my edited skill\n"
+        assert (repo / "docs/engineering/lessons-learned.md").read_text(encoding="utf-8") == "MY LESSONS\n"
+        assert not (repo / "docs/engineering/sources.md").exists() and (repo / "docs/engineering/brand-new.md").is_file()
+        buf = io.StringIO(); assert project_sync(repo, "claude", d2, False, buf) == 0 and "[UPDATE" not in buf.getvalue() and "[ADD" not in buf.getvalue()
+        for bad in (Path.home(), d2):
+            try:
+                project_sync(bad, "claude", d2, False, io.StringIO())
+            except InstallError:
+                pass
+            else:
+                raise AssertionError("project form accepted a forbidden target")
+        try:
+            project_sync(repo, "codex", d2, False, io.StringIO())
+        except InstallError:
+            pass
+        else:
+            raise AssertionError("tool switch must be refused")
         # product init: dry-run default, never overwrites, no harness text copied, doctor passes
         prod = products / "shop"; prod.mkdir()
         rc, text = run("init-product", str(prod))
@@ -567,6 +789,15 @@ def main() -> int:
             return uninstall(a.state or Path(os.path.abspath(a.products_dir.expanduser())) / STATE_NAME, a.apply, sys.stdout)
         if a.cmd == "init-product":
             return init_product(a.dir, a.apply, sys.stdout, a.dist)
+        if a.cmd == "project":
+            d = (a.dist or default_dist()).resolve()
+            if DEV:
+                res = va.validate(REPO / "src", d)
+                if res["errors"]:
+                    raise InstallError("dist is stale or invalid; regenerate: " + "; ".join(res["errors"][:2]))
+            else:
+                verify_release(d)
+            return project_sync(a.dir, a.tool, d, a.apply, sys.stdout)
         if a.cmd == "doctor":
             return doctor(Path(os.path.abspath(a.products_dir.expanduser())), sys.stdout, a.dist)
         parser().error("a command or --self-test is required")

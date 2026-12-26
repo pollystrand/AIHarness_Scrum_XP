@@ -22,6 +22,11 @@
 
 配布Zipには `GUIDE.pdf`（導入・利用ガイド）、`install.py`、`bundles/`（生成済みの4 bundle）、`SHA256SUMS` が入っている。展開したフォルダを `~/Products/.harness` に置き、そこで `python3 install.py install`（試行表示）→ `--apply` → `init-product <製品> --apply` → `doctor` を実行する。`install.py` は同梱の `SHA256SUMS` で破損・編集を検査し、衝突時は何も変更せず中断する。導入後はフォルダを移動しない。更新は旧フォルダを新しい版で置き換え、再度 `install` を実行する。詳細は `GUIDE.pdf`。
 
+## 更新で失わないもの
+
+- global形式: 記録（lessons-learned・decision-log等）は各製品repoにあり、更新は `.harness` の差し替えだけなので影響しない。新しい版で無くなったSkill/roleのリンクは `install` が `[PRUNE]` として表示し、`--apply` で削除する（このツールが作ったリンクだけ。もう一方のツールのリンクは対象外）。
+- project形式: `python3 install.py project <repo> --tool claude|codex [--apply]` が導入も更新も行う。記録（architecture・lessons-learned・decision-log・improvement-backlog・metrics）は無ければ作るだけで以後変更しない。ハーネスのファイルは、導入時のまま（`.harness-project.json` のhashと一致）のものだけ置き換え、編集済み・既存のファイルは変更せず差分を示す。配布されなくなったファイルは未編集なら削除する。
+
 ## 手順（開発リポジトリから。Python 3.11以上）
 
 ```sh
