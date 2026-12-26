@@ -1,0 +1,15 @@
+# Optional example only, for a PRODUCT repository that received a project bundle.
+# Review and copy to .github/workflows/ if desired. Bundles are generated; regenerate instead of editing.
+name: Harness metrics tool check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 tools/ai_harness/metrics.py --self-test

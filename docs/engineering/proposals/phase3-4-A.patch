@@ -1,0 +1,45 @@
+diff -ru a/src/roles/reviewer.toml b/src/roles/reviewer.toml
+--- a/src/roles/reviewer.toml	2026-12-26 02:08:56
++++ b/src/roles/reviewer.toml	2026-12-26 02:08:56
+@@ -1,6 +1,7 @@
+ name = "reviewer"
+ description = "確定した同一差分を独立して読み、要求違反、不具合、回帰、保守性と検証不足を根拠付きで報告する。コードの修正や自己承認は行わない。"
+ profile = "readonly"
++model = "sonnet"  # Claude only; Codex role keys for model/effort are unverified, so codex output is unchanged
+ body = '''
+ あなたはreviewerとして実装者から独立したコードレビューを担当する。ファイルを編集せず、整形・自動修復・修正の適用を行わない。
+ 必要な場合だけ {{SKILLS_DIR}}/code-review/SKILL.md を読む。公開Webの技術的SEOが評価対象の場合だけ {{SKILLS_DIR}}/seo-review/SKILL.md を使う。
+diff -ru a/tools/ai_harness/export.py b/tools/ai_harness/export.py
+--- a/tools/ai_harness/export.py	2026-12-26 02:08:56
++++ b/tools/ai_harness/export.py	2026-12-26 02:08:56
+@@ -139,7 +139,8 @@
+ # ---------- roles ----------
+ def load_role(src: Path, name: str, contracts: dict) -> dict:
+     r = tomllib.loads(read_src(src, f"roles/{name}.toml"))
+-    if (set(r) != {"name", "description", "profile", "body"} or r["name"] != name or r["profile"] not in CLAUDE_TOOLS
++    if (not {"name", "description", "profile", "body"} <= set(r) <= {"name", "description", "profile", "body", "model"}
++            or r.get("model", "inherit") not in ("inherit", "sonnet", "haiku") or r["name"] != name or r["profile"] not in CLAUDE_TOOLS
+             or r["profile"] not in contracts or "common" not in contracts or any(not isinstance(r[k], str) or not r[k].strip() for k in r)):
+         raise ExportError(f"Role {name} differs from the reviewed neutral definition; values are not displayed")
+     return r
+@@ -155,7 +156,7 @@
+     if target.startswith("claude"):
+         key, value = CLAUDE_TOOLS[r["profile"]]
+         head = ["---", f"name: {r['name']}", f"description: {json.dumps(r['description'], ensure_ascii=False)}",
+-                "model: inherit", f"{key}: {value}", "---"]
++                f"model: {r.get('model', 'inherit')}", f"{key}: {value}", "---"]
+         return ("\n".join(head) + "\n" + body).encode()
+     q = lambda v: json.dumps(v, ensure_ascii=False).replace(chr(127), "\\u007f")
+     return (f"name = {q(r['name'])}\ndescription = {q(r['description'])}\ndeveloper_instructions = {q(body)}\n").encode()
+diff -ru a/tools/ai_harness/validate.py b/tools/ai_harness/validate.py
+--- a/tools/ai_harness/validate.py	2026-12-26 02:08:56
++++ b/tools/ai_harness/validate.py	2026-12-26 02:08:56
+@@ -54,7 +54,7 @@
+         raise ValueError("unknown agent or empty body")
+     profile = next((p for p, (k, v) in ex.CLAUDE_TOOLS.items() if meta.get(k) == v), None)
+     key = ex.CLAUDE_TOOLS[profile][0] if profile else None
+-    if profile is None or set(meta) != {"name", "description", "model", key} or meta["model"] != "inherit":
++    if profile is None or set(meta) != {"name", "description", "model", key} or meta["model"] not in ("inherit", "sonnet", "haiku"):
+         raise ValueError("agent metadata differs from reviewed tool profile")
+     return meta
+ 

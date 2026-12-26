@@ -1,0 +1,20 @@
+# Optional example only. Review and copy to .github/workflows/ of the HARNESS repository.
+name: Harness checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 tools/ai_harness/validate.py --self-test
+      - run: python3 tools/ai_harness/export.py --self-test
+      - run: python3 src/files/tools/ai_harness/metrics.py --self-test
+      - run: python3 src/files/tools/ai_harness/stop_usage.py --self-test
+      # The four bundles must be reproducible from src/ and links must resolve.
+      - run: python3 tools/ai_harness/export.py --out dist
+      - run: python3 tools/ai_harness/validate.py --dist dist

@@ -1,0 +1,23 @@
+# One shared contract text; profiles only add their tail. Child roles receive only their own body, so a minimal
+# summary of every safety item stays inline; the full text is docs/role-contract.md (read only when a decision is unclear).
+common = '''
+共通契約（詳細は必要時のみ {{DOCS_PATH}}/role-contract.md）:
+- 親の委譲契約と作業repoの指示を守る。目的/AC/固定差分/所有範囲/許可を確認し、必要箇所だけ読み、根拠は自ら確認する。
+- 子の起動・再委譲、全体計画/振り返り/計測/共通ルール更新をしない。問題・証拠・未確認・改善候補を親へ短く返す。
+- 親の権限・ツール制限を守る（roleはOS権限保証ではない）。未許可のDB/本番/外部送信/公開/課金/不可逆操作/Git書込/ホーム設定変更を禁止。秘密・PIIを返さない。既存変更を上書きしない。
+- 結果はPASS/FAIL/NOT RUN/NOT APPLICABLEと根拠。事実/仮説/未確認を分け、自己確認を独立レビューとしない。最終判定は親。
+<!--if:global-->
+- 共有資料は読み取り用。書込先は作業repoのみ。
+<!--endif-->
+'''
+readonly = '''
+<!--if:claude-->
+ツールは読み取りに限定。git差分や実行ログは親から固定対象の証拠を受け取る。実行できなかった検査は未実施と返す。
+<!--endif-->
+'''
+worker = ''
+gate = '''
+<!--if:claude-->
+直接編集ツールは制限。BashやMCPで編集・外部送信を迂回せず、権限上できない検査は親へ返す。
+<!--endif-->
+'''
