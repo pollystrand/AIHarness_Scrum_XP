@@ -123,6 +123,8 @@ def build_plan(tool: str, dist: Path, products: Path, home: Path, codex_mode: st
             link(products / "AGENTS.md", b / "AGENTS.md")
             ops.append({"kind": "file", "dst": products / ".harness-root", "content": b"", "root": products})
         else:
+            if IS_WIN:
+                raise InstallError("codex-mode A relies on direnv (a bash .envrc) and is not supported on Windows; use --codex-mode C")
             link(products / ".codex-home/AGENTS.md", b / "AGENTS.md")
             if not re.fullmatch(r"[A-Za-z0-9._/ -]+", str(products)):
                 raise InstallError("products dir contains characters unsafe for an .envrc line; choose a plainer path")
@@ -479,12 +481,21 @@ def self_test() -> None:
         s2 = base / "state2.json"
         h2, p2 = base / "h2", base / "P2"; h2.mkdir(); p2.mkdir()
         a2 = ["--products-dir", str(p2), "--home", str(h2), "--state", str(s2), "--tool", "codex"]
-        assert run("install", "--apply", "--codex-mode", "A", *a2)[0] == 0
-        assert f"export CODEX_HOME={p2 / '.codex-home'}\n" == (p2 / ".envrc").read_text() and not (h2 / ".codex/AGENTS.md").exists()
-        assert not (p2 / ".codex-home/auth.json").exists() and not (h2 / ".codex/config.toml").exists()
-        assert not (h2 / ".codex").exists(), "mode A must not touch the real ~/.codex at all"
-        assert (p2 / ".codex-home/tools/ai_harness").is_symlink()
-        run("uninstall", "--apply", "--state", str(s2))
+        if IS_WIN:
+            try:
+                run("install", "--apply", "--codex-mode", "A", *a2)
+            except InstallError:
+                pass
+            else:
+                raise AssertionError("mode A must be refused on Windows")
+            assert not (p2 / ".envrc").exists() and not s2.exists()
+        else:
+            assert run("install", "--apply", "--codex-mode", "A", *a2)[0] == 0
+            assert f"export CODEX_HOME={p2 / '.codex-home'}\n" == (p2 / ".envrc").read_text() and not (h2 / ".codex/AGENTS.md").exists()
+            assert not (p2 / ".codex-home/auth.json").exists() and not (h2 / ".codex/config.toml").exists()
+            assert not (h2 / ".codex").exists(), "mode A must not touch the real ~/.codex at all"
+            assert (p2 / ".codex-home/tools/ai_harness").is_symlink()
+            run("uninstall", "--apply", "--state", str(s2))
         assert run("install", "--apply", "--codex-mode", "B", *a2)[0] == 0 and (p2 / ".harness-root").is_file()
         run("uninstall", "--apply", "--state", str(s2))
         # a dangling or symlinked parent directory is a conflict (nothing written, nothing orphaned)

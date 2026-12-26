@@ -272,7 +272,7 @@ py -3 install.py doctor</pre>
 <p><code>/XC /XN /XO</code> により、既存のファイルは上書きされません（robocopy の終了コード 0〜7 は正常です）。PowerShell の <code>Copy-Item</code> は既存ファイルを上書きするので使わないでください。</p>
 <h3>Windows での注意</h3>
 <ul>
-  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A（direnv）と B は Windows 向けの手順を用意していません。</li>
+  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A（direnv）は Windows では使えず、<code>install.py</code> が拒否します。B は Windows 向けの手順を用意していません。</li>
   <li>計測ツールは <code>py -3 $HOME\.claude\tools\ai_harness\metrics.py ...</code>（Codex は <code>$HOME\.codex\tools\ai_harness\</code>）で呼びます。</li>
   <li>Stop フック（任意）の断片は <code>python3 "$HOME/..."</code> と書かれています。Windows では <code>command</code> を <code>python "%USERPROFILE%\.claude\tools\ai_harness\stop_usage.py"</code> などに直す必要があり、使わなくても支障はありません。</li>
   <li><code>~/Products/CLAUDE.md</code> のリンクが <code>@AGENTS.md</code> を解決しない場合は、中身が <code>@AGENTS.md</code> の 1 行だけの通常ファイルに置き換えてください。</li>
