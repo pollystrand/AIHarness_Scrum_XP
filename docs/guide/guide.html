@@ -273,6 +273,7 @@ py -3 install.py doctor</pre>
 <h3>Windows での注意</h3>
 <ul>
   <li><b>Codex の方式は C（既定）を推奨。</b>方式 A は Windows では direnv の代わりに <code>$HOME\Products\codex-here.ps1</code> が作られます。Codex を <code>.\codex-here.ps1</code> で起動したときだけ <code>CODEX_HOME</code> が <code>~\Products\.codex-home</code> に切り替わります（通常の <code>codex</code> 起動は従来どおり <code>~\.codex</code>）。B は Windows 向けの手順を用意していません。</li>
+  <li><b>PowerShell の実行ポリシー:</b>方式 A の <code>codex-here.ps1</code> が「このシステムではスクリプトの実行が無効」と表示されて動かない場合は、<code>powershell -ExecutionPolicy Bypass -File $HOME\Products\codex-here.ps1</code> のように、そのスクリプトだけ実行ポリシーを回避して起動します。システム全体の実行ポリシーを変更する必要はありません。引数は後ろにそのまま付けられます（例: <code>... codex-here.ps1 --version</code>）。</li>
   <li>計測ツールは <code>py -3 $HOME\.claude\tools\ai_harness\metrics.py ...</code>（Codex は <code>$HOME\.codex\tools\ai_harness\</code>）で呼びます。</li>
   <li>Stop フック（任意）の断片は <code>python3 "$HOME/..."</code> と書かれています。Windows では <code>command</code> を <code>python "%USERPROFILE%\.claude\tools\ai_harness\stop_usage.py"</code> などに直す必要があり、使わなくても支障はありません。</li>
   <li><code>~/Products/CLAUDE.md</code> のリンクが <code>@AGENTS.md</code> を解決しない場合は、中身が <code>@AGENTS.md</code> の 1 行だけの通常ファイルに置き換えてください。</li>
