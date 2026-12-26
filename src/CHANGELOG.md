@@ -2,7 +2,7 @@
 
 ## 1.0.0 — 正本の一本化と導入の整理
 
-- 版表記を日付形式（旧 `2026.12.20-rc3`）から通常のバージョン番号に変更した。Zipは `ai-harness-1.0.0.zip`。
+- 版表記を日付形式（旧 `2026.12.20-rc3`）から通常のバージョン番号に変更した。プロダクト名を **Belay** にした（Scrum × XP for AI coding agents）。Zipは `belay-1.0.0.zip`、推奨の配置先は `~/Products/.belay`（旧 `.harness`。すでに `.harness` に置いている場合はそのままでも動く）。
 
 - 正本を `src/` の1か所にした。`tools/ai_harness/export.py` が claude-project / claude-global / codex-project / codex-global の4 bundle を生成する（生成物はコミットしない）。`validate.py` が正本と生成物の構造・リンク・再現性を検査する。
 - 規範本文は `AGENTS.md` が正本。Claude向けの `CLAUDE.md` は `@AGENTS.md` だけの1行ファイル。AGENTS.mdを直接読む条件は公式資料で確認したが（v2.1.277以降・CLAUDE.mdが無い場合）。そのため薄いCLAUDE.mdを維持する。

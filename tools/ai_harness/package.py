@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the distribution folder (and optional Zip) from dist/ — distributable artifacts only.
 
-    python3 tools/ai_harness/package.py            # release/ai-harness-<version>/
-    python3 tools/ai_harness/package.py --zip      # also release/ai-harness-<version>.zip
+    python3 tools/ai_harness/package.py            # release/belay-<version>/
+    python3 tools/ai_harness/package.py --zip      # also release/belay-<version>.zip
     python3 tools/ai_harness/package.py --pdf-from PATH   # use a ready PDF instead of rendering with Chrome
 
 Requires python 3.11+ (uses export/validate). The release folder contains only:
@@ -34,7 +34,9 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 FORBIDDEN = (".git", "legacy", "verification-report", "plans", "proposals", "__pycache__", ".DS_Store",
              ".install-state.json", ".harness-install-state.json", ".harness-generated", "release", "decision-log-harness")
 
-START_README = """# AI駆動開発ハーネス {version}
+START_README = """# Belay {version}
+
+Scrum × XP for AI coding agents
 
 最初に **GUIDE.pdf**（導入・利用ガイド）を読んでください。導入の仕方、メリット、モードの選び方、使い方をまとめています。
 
@@ -42,9 +44,9 @@ START_README = """# AI駆動開発ハーネス {version}
 
 ```
 mkdir -p ~/Products
-unzip ai-harness-{version}.zip -d ~/Products
-mv ~/Products/ai-harness-{version} ~/Products/.harness
-cd ~/Products/.harness
+unzip belay-{version}.zip -d ~/Products
+mv ~/Products/belay-{version} ~/Products/.belay
+cd ~/Products/.belay
 python3 install.py install            # 試行表示（何も変更しない）
 python3 install.py install --apply    # 実行（シンボリックリンクだけを作る）
 python3 install.py init-product ~/Products/<製品名> --apply
@@ -107,7 +109,7 @@ def build(out_root: Path, make_zip: bool, pdf_from: Path | None) -> Path:
     for t in TARGETS:
         if not (dist / t / "AGENTS.md").is_file():
             raise PackageError(f"dist/{t} missing; run export.py --out dist")
-    name = f"ai-harness-{ver}"
+    name = f"belay-{ver}"
     out_root = out_root.resolve()
     if out_root.is_symlink() or Path(os.path.abspath(out_root)) != out_root:
         raise PackageError("release root must not be a symlink")

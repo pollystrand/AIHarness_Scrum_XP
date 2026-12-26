@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>AI駆動開発ハーネス 導入・利用ガイド {{VERSION}}</title>
+<title>Belay 導入・利用ガイド {{VERSION}}</title>
 <style>
   @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
   :root { --ink:#1f2933; --muted:#52606d; --line:#cbd2d9; --accent:#0b6e4f; --warn:#8a4b00; --bg:#f5f7fa; }
@@ -35,8 +35,8 @@
 <body>
 
 <div class="cover">
-  <h1>AI駆動開発ハーネス<br>導入・利用ガイド</h1>
-  <div class="sub">スクラムの検査と適応、XPの技術プラクティスを、AIコーディングエージェント（Claude Code / Codex）の日常運用に組み込む</div>
+  <h1>Belay<br>導入・利用ガイド</h1>
+  <div class="sub">Scrum × XP for AI coding agents<br><span style="font-size:10.5pt">スクラムの検査と適応、XPの技術プラクティスを、AIコーディングエージェント（Claude Code / Codex）の日常運用に組み込む</span></div>
   <p class="meta">版: {{VERSION}}<br>対象: Claude Code、Codex CLI<br>必要なもの: Python 3.9以上（導入ツール用）、macOS / Linux / Windows 10・11</p>
   <p class="small" style="margin-top:20mm">本書は同梱の配布物の導入方法・メリット・モードの選び方・使い方をまとめたものです。配布条件は同梱の DISTRIBUTION_TERMS.md を参照してください。</p>
 </div>
@@ -70,7 +70,7 @@
 </table>
 
 <h2 class="chapter">2. 同梱物</h2>
-<pre>ai-harness-{{VERSION}}/
+<pre>belay-{{VERSION}}/
 ├─ GUIDE.pdf              本書
 ├─ README.md              最初に読む短い案内
 ├─ install.py             導入ツール（Python 3.9以上、標準ライブラリのみ）
@@ -89,9 +89,9 @@
 
 <h3>手順1　展開する</h3>
 <pre>mkdir -p ~/Products
-unzip ai-harness-{{VERSION}}.zip -d ~/Products
-mv ~/Products/ai-harness-{{VERSION}} ~/Products/.harness
-cd ~/Products/.harness</pre>
+unzip belay-{{VERSION}}.zip -d ~/Products
+mv ~/Products/belay-{{VERSION}} ~/Products/.belay
+cd ~/Products/.belay</pre>
 <div class="warn">導入後はリンクがこのフォルダを指します。<b>導入後にフォルダを移動・削除しないでください。</b>（更新は「6. 更新・取り消し」の手順で差し替えます。）</div>
 
 <h3>手順2　試行表示（dry-run）で確認する</h3>
@@ -207,7 +207,7 @@ python3 install.py install --tool codex --codex-mode A --apply</pre>
 <ul>
   <li><b>終了時</b>に、親が既存の結果から問題・再発・手戻り・新しい知見がないかを1回だけ確認します。なければ「改善候補なし」の1行で終わります。あれば製品の <code>docs/engineering/</code> に記録します。</li>
   <li>改善の適用は<b>別の明示した改善タスク</b>で行います。通常タスクでは候補を登録するだけです。安全・品質・権限・必須検査・承認規則を変える提案は、具体的な差分を人間が承認するまで適用されません。</li>
-  <li>共有側（ホーム・<code>.harness</code>）には書きません。記録は必ず製品のリポジトリへ。</li>
+  <li>共有側（ホーム・<code>.belay</code>）には書きません。記録は必ず製品のリポジトリへ。</li>
 </ul>
 
 <h3>5-4　効果を測る（任意だが推奨）</h3>
@@ -223,10 +223,10 @@ python3 ~/.claude/tools/ai_harness/metrics.py summary --dir docs/engineering/met
 <h2 class="chapter">6. 更新・取り消し</h2>
 <h3>更新（新しい版のZipを受け取ったとき）</h3>
 <pre>cd ~/Products
-rm -rf .harness                                   # 旧版のフォルダを削除（リンクは壊れた状態になる）
-unzip ai-harness-&lt;新しい版&gt;.zip -d ~/Products
-mv ~/Products/ai-harness-&lt;新しい版&gt; ~/Products/.harness
-cd .harness && python3 install.py install          # 試行表示で確認
+rm -rf .belay                                   # 旧版のフォルダを削除（リンクは壊れた状態になる）
+unzip belay-&lt;新しい版&gt;.zip -d ~/Products
+mv ~/Products/belay-&lt;新しい版&gt; ~/Products/.belay
+cd .belay && python3 install.py install          # 試行表示で確認
 python3 install.py install --apply                 # 追加・改名されたSkillのリンクを反映</pre>
 <p>リンクは同じパスを指すので、多くの場合は差し替えだけで新しい規範が使われます。新しい版で配布されなくなった（削除・改名された）Skill や role の古いリンクは、<code>install</code> の試行表示に <code>[PRUNE]</code> と出て、<code>--apply</code> で削除されます（このツールが作ったリンクで、自分で付け替えていないものだけ。もう一方のツールのリンクには触れません）。育てた記録は製品側にあるので影響しません。導入記録は <code>~/Products</code> 側にあり、差し替えても残ります。更新後は<b>新しいセッション</b>を開始してください。CHANGELOG.md の「移行手順」も確認してください。</p>
 <h3>project 形式の更新</h3>
@@ -241,7 +241,7 @@ python3 install.py uninstall --apply    # このツールが作ったリンク�
   <tr><th style="width:34%">症状</th><th>対処</th></tr>
   <tr><td><code>[CONFLICT]</code> と表示されて中断した</td><td>表示された既存ファイルと差分を確認し、退避案のパスへ自分で移動（または内容を統合）してから再実行。ツールは勝手に退避・上書きしません。</td></tr>
   <tr><td>「checksum mismatch」で止まる</td><td>Zipの破損または編集が疑われます。Zipを展開し直してください。</td></tr>
-  <tr><td>規範やSkillが認識されない</td><td>新しいセッションを開始しているか確認。リンク先（<code>.harness</code>）を移動・削除していないか確認（<code>ls -l ~/.claude/skills</code>）。Claude Code で <code>~/Products/CLAUDE.md</code> 経由の読み込みが効かない場合は、シンボリックリンクではなく中身が <code>@AGENTS.md</code> の通常ファイルに置き換えてください。</td></tr>
+  <tr><td>規範やSkillが認識されない</td><td>新しいセッションを開始しているか確認。リンク先（<code>.belay</code>）を移動・削除していないか確認（<code>ls -l ~/.claude/skills</code>）。Claude Code で <code>~/Products/CLAUDE.md</code> 経由の読み込みが効かない場合は、シンボリックリンクではなく中身が <code>@AGENTS.md</code> の通常ファイルに置き換えてください。</td></tr>
   <tr><td>Codex で <code>~/Products</code> 配下のAGENTS.mdが読まれない</td><td>方式Cを使うか、方式A/Bを確認。Codexは <code>.git</code> を持つ製品フォルダをルートとするため、親の規範は読まれません。</td></tr>
   <tr><td>規範が二重に出る・重い</td><td><code>python3 install.py doctor</code>。製品側に規範の行や <code>.claude/skills</code>・<code>.agents/skills</code> の複製がないか検出します。projectとglobalを併用していないか確認。</td></tr>
   <tr><td><code>python3</code> のバージョンエラー</td><td>導入ツールは Python 3.9 以上が必要です（<code>python3 --version</code>）。macOS標準の3.9で動作確認済み。</td></tr>
@@ -267,14 +267,14 @@ python3 install.py uninstall --apply    # このツールが作ったリンク�
 </ul>
 <h3>導入（global）</h3>
 <pre>New-Item -ItemType Directory -Force $HOME\Products | Out-Null
-Expand-Archive .\ai-harness-{{VERSION}}.zip -DestinationPath $HOME\Products
-Rename-Item $HOME\Products\ai-harness-{{VERSION}} .harness
-cd $HOME\Products\.harness
+Expand-Archive .\belay-{{VERSION}}.zip -DestinationPath $HOME\Products
+Rename-Item $HOME\Products\belay-{{VERSION}} .belay
+cd $HOME\Products\.belay
 py -3 install.py install                 # 試行表示
 py -3 install.py install --apply         # 実行
 py -3 install.py init-product $HOME\Products\myshop --apply
 py -3 install.py doctor</pre>
-<p>リンクは <code>$HOME\.claude\skills</code>、<code>$HOME\.claude\agents</code>、<code>$HOME\.codex</code>、<code>$HOME\.agents\skills</code> などの下に作られます。取り消しは <code>py -3 install.py uninstall --apply</code>、更新は <code>Remove-Item -Recurse -Force $HOME\Products\.harness</code> のあと新しい版を同じ場所へ展開して <code>install</code> をやり直します。</p>
+<p>リンクは <code>$HOME\.claude\skills</code>、<code>$HOME\.claude\agents</code>、<code>$HOME\.codex</code>、<code>$HOME\.agents\skills</code> などの下に作られます。取り消しは <code>py -3 install.py uninstall --apply</code>、更新は <code>Remove-Item -Recurse -Force $HOME\Products\.belay</code> のあと新しい版を同じ場所へ展開して <code>install</code> をやり直します。</p>
 <h3>project 形式</h3>
 <pre>py -3 install.py project C:\path\to\your-repo --tool claude --apply</pre>
 <p>更新も同じコマンドです（4-1 を参照）。手動コピーは不要です。</p>

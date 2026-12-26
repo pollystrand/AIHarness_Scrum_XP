@@ -1,4 +1,6 @@
-# AI駆動開発 × スクラム × XP — 育つ開発基盤
+# Belay — Scrum × XP for AI coding agents
+
+AI駆動開発 × スクラム × XP — 育つ開発基盤
 
 **スクラムで学び続け、XPで変更し続けられるようにし、AIでその循環を支える。**
 

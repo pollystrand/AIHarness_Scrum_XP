@@ -1,4 +1,6 @@
-# AI駆動開発 × スクラム × XP — 育つ開発基盤
+# Belay — Scrum × XP for AI coding agents
+
+AI駆動開発 × スクラム × XP — 育つ開発基盤
 
 **スクラムで学び続け、XPで変更し続けられるようにし、AIでその循環を支える。**
 
@@ -29,7 +31,7 @@ python3 tools/ai_harness/export.py --self-test
 
 正本を変更したら再生成する。生成物を直接編集しない。
 
-## 複数プロダクトへの導入（`~/Products/.harness` にclone）
+## 複数プロダクトへの導入（`~/Products/.belay` にclone）
 
 ```sh
 python3 tools/ai_harness/install.py install            # 既定はdry-run: 配置先・衝突・バックアップ先を表示
