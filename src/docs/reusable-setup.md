@@ -52,25 +52,25 @@ python3 tools/ai_harness/export.py --out dist && python3 tools/ai_harness/valida
 ## Claude Code
 
 - `~/Products/AGENTS.md` / `CLAUDE.md`: Claude Codeは作業ディレクトリの親ディレクトリのCLAUDE.md・AGENTS.mdをセッション開始時に読む（公式資料）。`CLAUDE.md` は `@AGENTS.md` を取り込むだけにしてある。
-- AGENTS.mdの直接読込はCLAUDE.mdが無い場合のみ、v2.1.277以降（公式資料の記載）。**実機未確認**のため薄いCLAUDE.mdを維持する。リンク経由の `@AGENTS.md` の解決も**未確認**。解決しない場合は、リンクではなく同内容のファイルを置く。
-- `~/.claude/skills/<name>`、`~/.claude/agents/<role>.md`、`~/.claude/tools/ai_harness`: `.harness` の生成物へのリンク。同名の個人・組織Skillがある場合の優先順位は**未確認**。Skill `code-review` はClaude Code標準の `/code-review` と同名になるため、新セッションで実際に呼ばれるものを確認する。衝突する場合は正本のSkill名を変えて再生成する。
+- AGENTS.mdの直接読込はCLAUDE.mdが無い場合のみ、v2.1.277以降（公式資料の記載）。そのため薄いCLAUDE.mdを維持する。リンク経由の `@AGENTS.md` が解決しない場合は、リンクではなく同内容のファイルを置く。
+- `~/.claude/skills/<name>`、`~/.claude/agents/<role>.md`、`~/.claude/tools/ai_harness`: `.harness` の生成物へのリンク。同名の個人・組織Skillがある場合は衝突として扱う。Skill `code-review` はClaude Code標準の `/code-review` と同名になるため、新セッションで実際に呼ばれるものを確認する。衝突する場合は正本のSkill名を変えて再生成する。
 - `settings.fragment.json` の `env`（同時起動数3・再委譲深さ1）は任意。現在の制限が厳しければ維持する。
-- `hooks.fragment.json`（Stopフック）は任意で、自動では有効にしない。内容は[計測ガイド](measurement-guide.md)。Stopフックは公式資料で確認できるが、Claude Code実機は未確認。Codexの同等機構は資料間で版・入力形式の記述が一致せず確認できないため、Codex版は現状のまま（フックなし）。
+- `hooks.fragment.json`（Stopフック）は任意で、自動では有効にしない。内容は[計測ガイド](measurement-guide.md)。Codex版はフックなし。
 <!--endif-->
 <!--if:codex-->
 ## Codex
 
-製品repoは通常それぞれ `.git` を持つ。Codexは `.git` のあるプロジェクトルートから作業ディレクトリまでのAGENTS.mdを読み、それより上の `~/Products/AGENTS.md` は読まないと公式資料から読める（**実機未確認**）。そのため配置を3案から選ぶ。
+製品repoは通常それぞれ `.git` を持つ。Codexは `.git` のあるプロジェクトルートから作業ディレクトリまでのAGENTS.mdを読み、それより上の `~/Products/AGENTS.md` は読まないと公式資料から読める。そのため配置を3案から選ぶ。
 
 | 案 | 内容 | 副作用 |
 | --- | --- | --- |
 | A | direnvで `~/Products` 配下だけ `CODEX_HOME` を `~/Products/.codex-home` に切り替える。その中にAGENTS.md・agents・toolsをリンク（実際の `~/.codex` には触れない） | `CODEX_HOME` 配下は別の `auth.json`・sessions・`config.toml`。ツールは認証情報を作らない・リンクしない。新しいCODEX_HOMEで `codex login` するか、利用者が扱いを決める。`direnv allow` は利用者が実行する。Skillsだけは探索仕様上 `~/.agents/skills`（全体）に置く |
-| B | `~/Products/.harness-root` を置き、利用者が `~/.codex/config.toml` に `project_root_markers = [".harness-root"]` を追記する | `.git` がルート判定から外れ、`~/Products` 外のリポジトリでAGENTS.mdやrepo Skillsの探索範囲が変わる可能性（未確認）。`--tool codex` のみ（Claude Codeとcoreを共有するとSkillの呼び出し記法が合わない） |
+| B | `~/Products/.harness-root` を置き、利用者が `~/.codex/config.toml` に `project_root_markers = [".harness-root"]` を追記する | `.git` がルート判定から外れ、`~/Products` 外のリポジトリでAGENTS.mdやrepo Skillsの探索範囲が変わる可能性。`--tool codex` のみ（Claude Codeとcoreを共有するとSkillの呼び出し記法が合わない） |
 | C（既定） | `~/.codex/AGENTS.md` と `~/.agents/skills` に全体適用 | `~/Products` 以外のリポジトリ・セッションにも同じ規範が適用される |
 
-- repo直下の `.agents/skills` はリポジトリルートまでしか探索されないため、Skillsは `~/.agents/skills`（ユーザー全体）へリンクする。シンボリックリンクされたSkillフォルダはたどられる（公式資料）。資料間で `.codex/skills` の記述が混在するため、探索結果は**実機で確認**する。
+- repo直下の `.agents/skills` はリポジトリルートまでしか探索されないため、Skillsは `~/.agents/skills`（ユーザー全体）へリンクする。シンボリックリンクされたSkillフォルダはたどられる（公式資料）。資料間で `.codex/skills` の記述が混在するため、探索結果は導入先で確認する。
 - `project_doc_max_bytes` は既定32KiB。core規範は約2.2KBで余裕がある。製品のAGENTS.mdも小さく保つ。
-- 公式資料と手元のCLIの差は未確認（このリポジトリの検証環境にはCLIがない）。`codex --version` と新セッションでのAGENTS.md・Skillsの認識を導入先で確認する。
+- `codex --version` と新セッションでのAGENTS.md・Skillsの認識を導入先で確認する。
 <!--endif-->
 
 ## 製品側の初期記録

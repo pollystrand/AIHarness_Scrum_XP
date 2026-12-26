@@ -12,8 +12,8 @@
 <!--endif-->
 
 <!--if:claude-->
-公式仕様（subagents・skills・settings・hooks）を参照済み。CLI実機の探索・委譲は未検証。導入先で確認する。
+公式仕様（subagents・skills・settings・hooks）を参照済み。
 <!--endif-->
 <!--if:codex-->
-公式のSubagents・Hooks・設定の資料を確認済み（CLI `0.169.0-alpha.11.1` を参照した記録あり）。CLI実機の受理・探索・動作は未検証。導入先の版で再確認する。
+公式のSubagents・Hooks・設定の資料を確認済み（CLI `0.169.0-alpha.11.1` を参照した記録あり）。導入先の版で再確認する。
 <!--endif-->

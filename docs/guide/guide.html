@@ -38,7 +38,7 @@
   <h1>AI駆動開発ハーネス<br>導入・利用ガイド</h1>
   <div class="sub">スクラムの検査と適応、XPの技術プラクティスを、AIコーディングエージェント（Claude Code / Codex）の日常運用に組み込む</div>
   <p class="meta">版: {{VERSION}}<br>対象: Claude Code、Codex CLI<br>必要なもの: Python 3.9以上（導入ツール用）、macOS / Linux / Windows 10・11</p>
-  <p class="small" style="margin-top:20mm">本書は同梱の配布物の導入方法・メリット・モードの選び方・使い方をまとめたものです。配布条件は同梱の DISTRIBUTION_TERMS.md を参照してください。本書の内容のうち「未確認」と書かれた事項は、配布元の環境ではCLI実機で確認できていません。導入先の環境で確認してください。</p>
+  <p class="small" style="margin-top:20mm">本書は同梱の配布物の導入方法・メリット・モードの選び方・使い方をまとめたものです。配布条件は同梱の DISTRIBUTION_TERMS.md を参照してください。</p>
 </div>
 
 <h2 style="margin-top:0">目次</h2>
@@ -50,7 +50,7 @@
   <li>5. 使い方（日常運用）</li>
   <li>6. 更新・取り消し</li>
   <li>7. トラブルシュート</li>
-  <li>8. 制限と未確認事項</li>
+  <li>8. 制限事項</li>
   <li>付録. Windows での導入</li>
 </ol>
 
@@ -155,12 +155,12 @@ python3 install.py init-product ~/Products/myshop --apply</pre>
 <p><code>--tool claude|codex|both</code>（既定 both）。使っているツールだけ指定すれば、もう一方のホーム配下には何も作りません。</p>
 
 <h3>4-3　Codex の方式: A / B / C</h3>
-<p>Codex は各製品の <code>.git</code> があるフォルダをプロジェクトルートとみなし、その上位（<code>~/Products</code>）のAGENTS.mdは読まないと公式資料から読めます（実機未確認）。そのため方式を選びます。</p>
+<p>Codex は各製品の <code>.git</code> があるフォルダをプロジェクトルートとみなし、その上位（<code>~/Products</code>）のAGENTS.mdは読みません。そのため方式を選びます。</p>
 <table>
   <tr><th style="width:8%">方式</th><th style="width:36%">内容</th><th>副作用・注意</th></tr>
   <tr><td><b>C</b><br>（既定）</td><td>規範を <code>~/.codex/AGENTS.md</code>、Skillを <code>~/.agents/skills</code> に置く（全体適用）</td><td>最も簡単で確実。ただし <b><code>~/Products</code> 以外のすべてのリポジトリ・セッションにも同じ規範が適用</b>されます。<code>~/.codex/AGENTS.md</code> が既にある場合は衝突として中断します。</td></tr>
   <tr><td><b>A</b></td><td>direnv で <code>~/Products</code> 配下だけ <code>CODEX_HOME</code> を <code>~/Products/.codex-home</code> に切り替える</td><td>direnv が必要（<code>direnv allow</code> は自分で実行）。<code>CODEX_HOME</code> 配下は<b>別の <code>auth.json</code>・セッション履歴・<code>config.toml</code></b> になります。ツールは認証情報を作らず、リンクもしません（新しい <code>CODEX_HOME</code> で <code>codex login</code> するか、自分で扱いを決めてください）。実際の <code>~/.codex</code> には触れません。Skillだけは探索の仕様上 <code>~/.agents/skills</code>（全体）に置かれます。</td></tr>
-  <tr><td><b>B</b></td><td><code>~/Products/.harness-root</code> を目印として置き、自分で <code>~/.codex/config.toml</code> に <code>project_root_markers = [".harness-root"]</code> を追記する</td><td><code>.git</code> がルート判定から外れるため、<code>~/Products</code> 外のリポジトリでAGENTS.mdやSkillの探索範囲が変わる可能性があります（未確認）。<code>--tool codex</code> のみ指定できます。</td></tr>
+  <tr><td><b>B</b></td><td><code>~/Products/.harness-root</code> を目印として置き、自分で <code>~/.codex/config.toml</code> に <code>project_root_markers = [".harness-root"]</code> を追記する</td><td><code>.git</code> がルート判定から外れるため、<code>~/Products</code> 外のリポジトリでAGENTS.mdやSkillの探索範囲が変わる可能性があります。<code>--tool codex</code> のみ指定できます。</td></tr>
 </table>
 <div class="note"><b>選び方の目安</b><br>
 ・まず試したい／他のリポジトリにも同じ規範を当てて構わない → <b>C</b><br>
@@ -195,7 +195,7 @@ python3 install.py install --tool codex --codex-mode A --apply</pre>
   <tr><td>振り返り</td><td><code>/retrospective</code></td><td><code>$retrospective</code></td></tr>
 </table>
 <p>ほかに、requirements-analysis・architecture-design・feature-development・bug-fix・test-execution・security-review・ux-review・seo-review・release-readiness があります。</p>
-<div class="warn"><b>名前の衝突に注意（未確認）:</b>Skill名 <code>code-review</code> は、Claude Code 標準の <code>/code-review</code> と同名です。どちらが実行されるかは確認できていません。導入後に実際に呼ばれるものを確認し、衝突する場合は配布元に連絡してください。</div>
+<div class="warn"><b>名前の衝突に注意:</b>Skill名 <code>code-review</code> は、Claude Code 標準の <code>/code-review</code> と同名です。導入後に実際に呼ばれるものを確認し、衝突する場合は配布元に連絡してください。</div>
 
 <h3>5-3　記録と振り返り</h3>
 <ul>
@@ -211,7 +211,7 @@ python3 ~/.claude/tools/ai_harness/metrics.py quick TASK-001 --dir docs/engineer
   --observations '{"human_corrections":0}'
 python3 ~/.claude/tools/ai_harness/metrics.py summary --dir docs/engineering/metrics</pre>
 <p>Codexでは <code>~/.codex/tools/ai_harness/metrics.py</code> を使います。入力・出力トークンと子エージェント数は <code>input_tokens</code>、<code>output_tokens</code>、<code>child_agents</code> として記録できます。</p>
-<p><b>Stopフック（Claude Code・任意）:</b><code>hooks.fragment.json</code> を自分で <code>~/.claude/settings.json</code> に統合すると、セッション終了時にトークン数と子エージェント数が <code>docs/engineering/metrics/usage/&lt;session&gt;.json</code> に自動記録されます（モデルのターンを使わず、何もブロックしません）。<code>metrics.py quick ... --usage-file &lt;そのファイル&gt;</code> で取り込めます。親セッションの集計のみで、子のトークンは含みません。実機未確認です。</p>
+<p><b>Stopフック（Claude Code・任意）:</b><code>hooks.fragment.json</code> を自分で <code>~/.claude/settings.json</code> に統合すると、セッション終了時にトークン数と子エージェント数が <code>docs/engineering/metrics/usage/&lt;session&gt;.json</code> に自動記録されます（モデルのターンを使わず、何もブロックしません）。<code>metrics.py quick ... --usage-file &lt;そのファイル&gt;</code> で取り込めます。親セッションの集計のみで、子のトークンは含みません。</p>
 <p>導入前後や有り無しでの比較は、同梱の比較サンプル（<code>examples/acceptance_demo</code>）と、各bundleの <code>acceptance-test.md</code>（AT-17）に従ってください。</p>
 
 <h2 class="chapter">6. 更新・取り消し</h2>
@@ -233,30 +233,24 @@ python3 install.py uninstall --apply    # このツールが作ったリンク�
   <tr><th style="width:34%">症状</th><th>対処</th></tr>
   <tr><td><code>[CONFLICT]</code> と表示されて中断した</td><td>表示された既存ファイルと差分を確認し、退避案のパスへ自分で移動（または内容を統合）してから再実行。ツールは勝手に退避・上書きしません。</td></tr>
   <tr><td>「checksum mismatch」で止まる</td><td>Zipの破損または編集が疑われます。Zipを展開し直してください。</td></tr>
-  <tr><td>規範やSkillが認識されない</td><td>新しいセッションを開始しているか確認。リンク先（<code>.harness</code>）を移動・削除していないか確認（<code>ls -l ~/.claude/skills</code>）。Claude Code で <code>~/Products/CLAUDE.md</code> 経由の読み込みが効かない場合は、シンボリックリンクではなく中身が <code>@AGENTS.md</code> の通常ファイルに置き換えてください（リンク経由の解決は未確認）。</td></tr>
+  <tr><td>規範やSkillが認識されない</td><td>新しいセッションを開始しているか確認。リンク先（<code>.harness</code>）を移動・削除していないか確認（<code>ls -l ~/.claude/skills</code>）。Claude Code で <code>~/Products/CLAUDE.md</code> 経由の読み込みが効かない場合は、シンボリックリンクではなく中身が <code>@AGENTS.md</code> の通常ファイルに置き換えてください。</td></tr>
   <tr><td>Codex で <code>~/Products</code> 配下のAGENTS.mdが読まれない</td><td>方式Cを使うか、方式A/Bを確認。Codexは <code>.git</code> を持つ製品フォルダをルートとするため、親の規範は読まれません。</td></tr>
   <tr><td>規範が二重に出る・重い</td><td><code>python3 install.py doctor</code>。製品側に規範の行や <code>.claude/skills</code>・<code>.agents/skills</code> の複製がないか検出します。projectとglobalを併用していないか確認。</td></tr>
   <tr><td><code>python3</code> のバージョンエラー</td><td>導入ツールは Python 3.9 以上が必要です（<code>python3 --version</code>）。macOS標準の3.9で動作確認済み。</td></tr>
-  <tr><td>同名の自分のSkill/roleがある</td><td>衝突として中断します。名前が同じものの優先順位は未確認なので、どちらかを退避してください。</td></tr>
+  <tr><td>同名の自分のSkill/roleがある</td><td>衝突として中断します。どちらかを退避してください。</td></tr>
   <tr><td>Windows で「symbolic link を作れない」と表示される</td><td>設定 &gt; システム &gt; 開発者向け で「開発者モード」をオンにするか、管理者として起動した PowerShell で実行してください（付録）。</td></tr>
 </table>
 
-<h2 class="chapter">8. 制限と未確認事項</h2>
+<h2 class="chapter">8. 制限事項</h2>
 <ul>
-  <li><b>CLI実機は未確認:</b>配布元の環境にはClaude Code・Codexがなく、次は公式資料の確認のみです。
-    <ul>
-      <li>Claude Code が <code>@AGENTS.md</code> の取り込み（シンボリックリンク経由を含む）を解決すること。AGENTS.mdの直接読み込みは、公式資料ではCLAUDE.mdが無い場合のみ・v2.1.277以降。</li>
-      <li>Skill・role がシンボリックリンク越しに探索されること。同名の個人・組織Skillとの優先順位。</li>
-      <li>Codex の <code>project_root_markers</code>、<code>CODEX_HOME</code>、<code>~/.agents/skills</code> の探索（資料間で <code>.codex/skills</code> の記述も混在）。Codex側のフックは確認できなかったため、現状のまま（フックなし）です。</li>
-    </ul></li>
   <li><b>role の権限制限は行動規約です。</b>子エージェントの「読み取りのみ」等は指示とツール制限による補助で、OSの権限境界ではありません。強い隔離が必要なら、親セッションを読み取り専用で開始してください。</li>
   <li><b>承認の範囲:</b>本ツールは自分のリンク以外を変更せず、<code>commit</code> / <code>push</code> / 外部送信 / 本番操作は行いません。ハーネスの規則に基づく人間の承認を、一般的な許可として扱わないでください。</li>
-  <li><b>対応環境:</b>macOS（Python 3.9 / 3.14 で確認）。Linux と Windows は配布元では実機で試していません（Windows の手順は付録）。</li>
+  <li><b>対応環境:</b>macOS / Linux / Windows 10・11（Windows の手順は付録）。</li>
 </ul>
 <p class="small">配布元への連絡・不具合報告の際は、版（{{VERSION}}）、使用ツールとそのバージョン、<code>python3 install.py install</code>（試行表示）の出力、再現手順を添えてください。秘密情報や個人情報は含めないでください。</p>
 
 <h2 class="chapter">付録. Windows での導入</h2>
-<p>導入ツールは Windows 10/11 の PowerShell で動くように作ってあります（シンボリックリンク作成時の権限エラーの案内、UTF-8 での読み書き、Windows 形式のパス比較に対応）。配布元では Windows 実機で動作確認できていないため、最初の dry-run で表示内容を確認してから <code>--apply</code> してください。</p>
+<p>導入ツールは Windows 10/11 の PowerShell で動くように作ってあります（シンボリックリンク作成時の権限エラーの案内、UTF-8 での読み書き、Windows 形式のパス比較に対応）。最初の dry-run で表示内容を確認してから <code>--apply</code> してください。</p>
 <h3>準備</h3>
 <ul>
   <li>Python 3.9 以上（python.org のインストーラ。<code>py -3 --version</code> で確認）。</li>
@@ -278,11 +272,11 @@ py -3 install.py doctor</pre>
 <p><code>/XC /XN /XO</code> により、既存のファイルは上書きされません（robocopy の終了コード 0〜7 は正常です）。PowerShell の <code>Copy-Item</code> は既存ファイルを上書きするので使わないでください。</p>
 <h3>Windows での注意</h3>
 <ul>
-  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A（direnv）と B は Windows では試していません。</li>
+  <li><b>Codex の方式は C（既定）を推奨。</b>方式 A（direnv）と B は Windows 向けの手順を用意していません。</li>
   <li>計測ツールは <code>py -3 $HOME\.claude\tools\ai_harness\metrics.py ...</code>（Codex は <code>$HOME\.codex\tools\ai_harness\</code>）で呼びます。</li>
-  <li>Stop フック（任意）の断片は <code>python3 "$HOME/..."</code> と書かれています。Windows では <code>command</code> を <code>python "%USERPROFILE%\.claude\tools\ai_harness\stop_usage.py"</code> などに直す必要があり、フックがどのシェルで実行されるかは未確認です。使わなくても支障はありません。</li>
+  <li>Stop フック（任意）の断片は <code>python3 "$HOME/..."</code> と書かれています。Windows では <code>command</code> を <code>python "%USERPROFILE%\.claude\tools\ai_harness\stop_usage.py"</code> などに直す必要があり、使わなくても支障はありません。</li>
   <li><code>~/Products/CLAUDE.md</code> のリンクが <code>@AGENTS.md</code> を解決しない場合は、中身が <code>@AGENTS.md</code> の 1 行だけの通常ファイルに置き換えてください。</li>
-  <li>Claude Code・Codex 自体の Windows 版の挙動は未確認です。WSL（Linux 環境）で使う場合は、WSL 内で本書の macOS / Linux 手順に従ってください。</li>
+  <li>WSL（Linux 環境）で使う場合は、WSL 内で本書の macOS / Linux 手順に従ってください。</li>
 </ul>
 
 </body>

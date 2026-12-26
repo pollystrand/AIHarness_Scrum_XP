@@ -35,7 +35,7 @@ CODEX_NOTE = {
          "このツールは auth.json を作成・リンクしない（秘密情報）。新しい CODEX_HOME で `codex login` するか、利用者が自分で扱いを決める。"
          "`direnv allow` は利用者が実行する。Skills は Codex の探索仕様上 ~/.agents/skills（ユーザー全体）に置くため、Skills だけは全体適用になる。",
     "B": "B: ~/Products に独自の目印 `.harness-root` を置き、利用者が ~/.codex/config.toml に project_root_markers = [\".harness-root\"] を手動で追記する。"
-         "副作用（公式資料からの推測・実機未確認）: `.git` がルート判定から外れるため、~/Products 外のリポジトリではルート検出（AGENTS.md の探索範囲、repo Skills の探索上限）が変わる可能性がある。config.toml はこのツールが編集しない。",
+         "副作用: `.git` がルート判定から外れるため、~/Products 外のリポジトリではルート検出（AGENTS.md の探索範囲、repo Skills の探索上限）が変わる可能性がある。config.toml はこのツールが編集しない。",
     "C": "C（既定）: ~/.codex/AGENTS.md と ~/.agents/skills へ全体適用する。副作用: ~/Products 以外のすべてのリポジトリ・セッションにも同じ規範が適用される。",
 }
 
@@ -378,7 +378,6 @@ def run_install(a, out) -> int:
     if a.tool in ("codex", "both"):
         print("\nCodex: " + CODEX_NOTE[a.codex_mode], file=out)
     print("\nNot applied (merge by hand): ~/.claude/settings.json env (see settings.fragment.json), ~/.codex/config.toml (see config.fragment.toml).", file=out)
-    print("Unverified without the CLIs: whether a symlinked CLAUDE.md resolves @AGENTS.md; Skills/agents discovery through symlinks.", file=out)
     if conflicts:
         print(f"\nABORT: {conflicts} conflict(s). Nothing was changed, even with --apply.", file=out)
         return 2

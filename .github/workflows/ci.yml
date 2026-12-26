@@ -1,0 +1,69 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  # Generator, validator, installer and tool self-tests on every OS (dev tools need Python 3.11+).
+  dev-tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/ai_harness/export.py --self-test
+      - run: python tools/ai_harness/validate.py --self-test
+      - run: python tools/ai_harness/install.py --self-test
+      - run: python src/files/tools/ai_harness/metrics.py --self-test
+      - run: python src/files/tools/ai_harness/stop_usage.py --self-test
+      - run: python tools/ai_harness/export.py --out dist
+      - run: python tools/ai_harness/validate.py --dist dist
+
+  # Build the release Zip once (without Chrome: a stand-in PDF is used; the real PDF is built locally).
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/ai_harness/export.py --out dist
+      - run: |
+          printf '%%PDF-1.4\n%% CI stand-in\n' > /tmp/standin.pdf
+          python tools/ai_harness/package.py --zip --pdf-from /tmp/standin.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-zip
+          path: release/*.zip
+
+  # The shipped install.py, exactly as a recipient runs it: extract -> install -> doctor -> uninstall.
+  # No PYTHONUTF8 on purpose: recipients do not set it. Python 3.9 is the minimum supported version.
+  release-e2e:
+    needs: build-release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zip
+          path: zip
+      - shell: bash
+        run: python tools/ai_harness/e2e_release.py zip/*.zip

@@ -39,7 +39,7 @@ python3 tools/ai_harness/install.py doctor             # 規範の二重読み�
 python3 tools/ai_harness/install.py uninstall --apply  # 自分が作ったリンクだけ削除
 ```
 
-Codexは `--codex-mode A|B|C`（既定C）。各案の副作用、更新手順（git pull → 生成 → 新しいセッション）、未確認事項は [src/docs/reusable-setup.md](src/docs/reusable-setup.md)。ホームの設定ファイルは変更しない。
+Codexは `--codex-mode A|B|C`（既定C）。各案の副作用、更新手順（git pull → 生成 → 新しいセッション）は [src/docs/reusable-setup.md](src/docs/reusable-setup.md)。ホームの設定ファイルは変更しない。
 
 ## 配布条件
 

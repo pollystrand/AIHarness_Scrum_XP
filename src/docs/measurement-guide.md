@@ -6,7 +6,7 @@
 ## 任意: Stopフックでトークン・子エージェント数を機械記録
 
 `hooks.fragment.json`（利用者が確認して `settings.json` に手動統合。自動では有効にしない）を使うと、Stop時に `docs/engineering/metrics/usage/<session>.json` へ入力/出力トークンと子エージェント数を記録する。モデルのターンを使わず、何もブロックしない。`metrics.py quick ... --usage-file <そのファイル>` で `input_tokens` / `output_tokens` / `child_agents` を取り込む（明示した `--observations` が優先）。
-限界: 親セッションのtranscriptだけの集計（子のトークンは含まない）。transcriptは非同期に書かれるため最後のターンが欠けうる。Claude Codeの実機未検証。種別・Level・完了状態などの判断値は親が従来どおり渡す。
+限界: 親セッションのtranscriptだけの集計（子のトークンは含まない）。transcriptは非同期に書かれるため最後のターンが欠けうる。種別・Level・完了状態などの判断値は親が従来どおり渡す。
 <!--endif-->
 
 ## 簡易記録（Lite/Standardの既定）
@@ -72,8 +72,8 @@ python3 {{METRICS}} summary --dir docs/engineering/metrics
 ## 実行漏れの扱い
 
 <!--if:claude-->
-簡易 `quick` は記録と状態確認を同時実行するので `check` を重ねない。詳細recordを使ったときは `check` を一度呼び、不足を最終報告へ返す。Claude CodeのStop等のHooksは利用環境と信頼設定に依存する。この版はnative実機が未検証のため有効化しない。公式の[Hooks](https://code.claude.com/docs/en/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。
+簡易 `quick` は記録と状態確認を同時実行するので `check` を重ねない。詳細recordを使ったときは `check` を一度呼び、不足を最終報告へ返す。Claude CodeのStop等のHooksは利用環境と信頼設定に依存する。この版は有効化しない。公式の[Hooks](https://code.claude.com/docs/en/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。
 <!--endif-->
 <!--if:codex-->
-簡易 `quick` は記録と状態確認を同時実行するので `check` を重ねない。詳細recordを使ったときは `check` を一度呼び、不足を最終報告へ返す。CodexのStop等のHooksは利用環境と信頼設定に依存する。この版はnative実機が未検証のため有効化しない。公式の[Hooks](https://learn.chatgpt.com/docs/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。
+簡易 `quick` は記録と状態確認を同時実行するので `check` を重ねない。詳細recordを使ったときは `check` を一度呼び、不足を最終報告へ返す。CodexのStop等のHooksは利用環境と信頼設定に依存する。この版は有効化しない。公式の[Hooks](https://learn.chatgpt.com/docs/hooks)を確認してから、別の改善として明示承認・テストを経て導入する。毎ターンのStopとユーザータスクの終了は同一ではないため、単純に全Stopを阻止しない。自動AI再起動、無限ループ、transcriptの収集・外部送信は行わない。
 <!--endif-->

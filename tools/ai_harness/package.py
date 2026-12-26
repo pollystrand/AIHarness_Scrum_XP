@@ -67,7 +67,7 @@ python3 install.py doctor
 | DISTRIBUTION_TERMS.md | 配布条件の確認事項 |
 | CHANGELOG.md | 変更履歴と移行手順 |
 
-制限と未確認事項は GUIDE.pdf の「8」を参照してください。
+制限事項は GUIDE.pdf の「8」を参照してください。
 """
 
 
